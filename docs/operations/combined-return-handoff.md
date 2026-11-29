@@ -305,3 +305,12 @@ Before disconnecting the mini PC from internet, see
 flake-fetch --lock-file flake.lock`, then explicitly run with `--execute --pin`
 and inspect the receipt. This prepares locked GitHub source trees only; continue
 the existing static dependency/cache checks and actual offline build gate.
+
+## Portable prepared inputs for the offline PC
+
+The Git source bundle alone does not carry the Nix inputs. Use
+[portable input transfer](portable-inputs.md) to export audited target inputs and
+locked-source metadata as separate local file caches. Record manifest digests on
+the source machine, copy full directories to USB, and import explicitly on the PC
+with intended public signing keys. Require prepared/retained receipts, then run
+the actual offline evaluation/build gate. These imports do not activate any system.

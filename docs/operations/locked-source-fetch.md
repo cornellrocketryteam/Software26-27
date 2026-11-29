@@ -88,3 +88,7 @@ confirmed the real installed Nix command accepts the expected NAR hash/store pat
 and rejects a wrong hash; it performed no external download or compilation.
 Live GitHub download/rate-limit behavior, full project source preparation,
 retention across reboot/GC and complete offline image builds remain untested.
+
+A [portable input transfer path](portable-inputs.md) now exists for moving a
+prepared static set or separately pinned evaluation sources through a Nix file
+cache. It still requires exact checkout transfer and actual offline acceptance.

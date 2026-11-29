@@ -453,3 +453,13 @@ expected hash/path acceptance plus wrong-hash rejection. Real project preview
 reported seven missing sources without fetching. Live GitHub downloads, full
 prepared-set transfer and network-isolated target evaluation/builds remain
 untested or pending. See [locked-source fetch](locked-source-fetch.md).
+
+## Follow-up: portable input file caches
+
+Audited static inputs can now be exported into a new Nix file cache with a
+completion manifest, then imported explicitly with an independently recorded
+manifest digest and required signatures. Import rechecks the exact static root
+inventory before optional pinning. Locked evaluation source pins can use a second
+metadata-input bundle. Host tests and tiny real local Nix round-trip/empty-store
+payload checks passed; full-sized USB, ordinary signed-output acceptance, GC/reboot
+and full offline builds remain unverified. See [portable inputs](portable-inputs.md).

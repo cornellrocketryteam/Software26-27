@@ -510,3 +510,14 @@ while online. Require `prepared:true` and `retained:true`; save the receipt.
 Prepare target dependency inputs separately, then test actual offline evaluation
 and build. A source receipt alone is not proof that an image can build offline.
 Live GitHub import and complete offline builds have not been tested here.
+
+### Portable input transfer and offline acceptance
+
+Follow [portable inputs](portable-inputs.md) to export prepared target inputs and,
+separately, locked source-pin metadata inputs to new file-cache directories. Record
+each manifest digest independently; copy complete directories to USB. On the mini
+PC preview, then import with the intended cache public keys and `--execute --pin`.
+Require prepared/retained receipts for both and recheck the checkout's flake inputs.
+Test actual offline evaluation/builds separately. A tiny local unsigned-output
+rejection check passed; full-size transfers, intended signing-key acceptance,
+GC/reboot persistence and image builds are not yet accepted by this path.

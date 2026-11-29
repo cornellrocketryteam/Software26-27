@@ -209,3 +209,14 @@ Host tests and a tiny real local Nix archive/hash fixture passed; no live projec
 download or full offline build was performed. Source/dependency portable transfer,
 full offline evaluation and image builds remain separate work. See
 [source preparation](locked-source-fetch.md).
+
+## Portable static-input transfer — November 29
+
+`inputs-export` and `inputs-import` now provide explicit local file-cache handoff,
+manifest-digest checks, signature-required copies, final static audit and optional
+retention. Preview is the default; incomplete exports lack completion manifests.
+Locked evaluation sources can be transferred as a separate source-pin metadata
+bundle. Host tests and a tiny real local-cache/empty-store fixture passed. Full-size
+media, signed ordinary-output acceptance, GC/reboot and actual offline builds remain
+untested. A real local-cache check rejected an unsigned ordinary output. See
+[portable inputs](portable-inputs.md).
