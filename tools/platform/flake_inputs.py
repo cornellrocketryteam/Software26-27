@@ -57,8 +57,10 @@ def read_lock(path):
     finally:os.close(fd)
 
 
-def execute(lock_file,state,*,pin=False,dry_run=False):
+def execute(lock_file,state,*,pin=False,dry_run=False,expected_lock_sha256=None):
     lock_file=Path(lock_file).absolute();raw=read_lock(lock_file)
+    if expected_lock_sha256 is not None and hashlib.sha256(raw).hexdigest()!=expected_lock_sha256:
+        raise PlatformError('flake.lock changed since preparation; retry the exact source revision')
     try:data=json.loads(raw)
     except (ValueError,UnicodeError) as error:raise PlatformError('Invalid flake.lock JSON') from error
     if not isinstance(data,dict) or data.get('version')!=7 or not isinstance(data.get('nodes'),dict):raise PlatformError('Unsupported flake.lock schema')

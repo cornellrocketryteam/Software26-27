@@ -1,4 +1,4 @@
-# Ground/fill-station feature status — November 27, 2026
+# Ground/fill-station feature status — November 29, 2026
 
 This separates earlier operator acceptance from current implementation. The latest
 combined source has not been deployed during the hardware-access gap. Earlier
@@ -199,3 +199,13 @@ not packet loss or Starlink terminal/radio health. Host/Nix/mock-browser checks
 pass; actual mini-PC routes, IP policy, WAN interruption/recovery and terminal
 integration remain pending. Local telemetry/control is not gated by WAN status.
 See [WAN probe scope and acceptance](wan-probes.md).
+
+## Explicit locked-source fetching — November 29
+
+`flake-fetch` now previews missing locked GitHub source trees and, with explicit
+`--execute`, imports hash-verified archives before a fresh local inspection.
+Optional pins are gated on complete preparation and the unchanged lock digest.
+Host tests and a tiny real local Nix archive/hash fixture passed; no live project
+download or full offline build was performed. Source/dependency portable transfer,
+full offline evaluation and image builds remain separate work. See
+[source preparation](locked-source-fetch.md).

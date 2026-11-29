@@ -78,3 +78,9 @@ class FlakeInputs(unittest.TestCase):
   import contextlib,io
   with tempfile.TemporaryDirectory() as d,patch.object(cli,'state_directory',return_value=Path(d)),patch.object(cli,'load_config',side_effect=AssertionError('unrelated config')),patch.object(flakes,'execute',return_value={'assessment':'locked_sources_present'}),contextlib.redirect_stdout(io.StringIO()):
    self.assertEqual(cli.main(['flake-inputs','--lock-file',str(Path(d)/'flake.lock')]),0)
+ def test_expected_lock_digest_refuses_changed_source_before_nix(self):
+  with tempfile.TemporaryDirectory() as d:
+   path=self.fixture(d)
+   with patch.object(flakes,'run',side_effect=AssertionError('Nix before digest validation')):
+    with self.assertRaisesRegex(PlatformError,'changed'):
+     flakes.execute(path,Path(d),pin=True,expected_lock_sha256='0'*64)

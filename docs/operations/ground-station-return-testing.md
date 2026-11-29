@@ -501,3 +501,12 @@ credential files and redirect refusal. Live enrollment and model readings remain
 untested. After enrollment, check optional collector startup, WAN loss/recovery,
 hidden unavailable metrics and reboot persistence as described in that guide.
 This does not supersede the deferred bank-control/load-mapping checks.
+
+### Locked-source preparation before disconnecting internet
+
+Follow [source fetch](locked-source-fetch.md) from the exact checkout: preview
+`./scripts/platform flake-fetch`, then explicitly execute with `--execute --pin`
+while online. Require `prepared:true` and `retained:true`; save the receipt.
+Prepare target dependency inputs separately, then test actual offline evaluation
+and build. A source receipt alone is not proof that an image can build offline.
+Live GitHub import and complete offline builds have not been tested here.

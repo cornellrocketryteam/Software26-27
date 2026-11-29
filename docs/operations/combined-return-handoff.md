@@ -297,3 +297,11 @@ configured. Later follow [EcoFlow enrollment](ecoflow-enrollment.md) for the
 private runtime credential file, explicit US/EU region and enablement. No EcoFlow
 output controls are present. Test WAN loss/recovery and reboot separately from
 commanding; cloud receipt is not proof of device sample freshness.
+
+## Online source preparation for later offline builds
+
+Before disconnecting the mini PC from internet, see
+[locked-source fetch](locked-source-fetch.md). Preview `./scripts/platform
+flake-fetch --lock-file flake.lock`, then explicitly run with `--execute --pin`
+and inspect the receipt. This prepares locked GitHub source trees only; continue
+the existing static dependency/cache checks and actual offline build gate.

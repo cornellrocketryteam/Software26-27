@@ -103,3 +103,7 @@ native builds remain pending; no real cache download occurred in this block.
 
 References: [Nix closure copy](https://nix.dev/manual/nix/2.35/command-ref/new-cli/nix3-copy.html)
 and [Nix signature/content-addressed policy](https://nix.dev/manual/nix/2.25/command-ref/conf-file#conf-require-sigs).
+
+The missing locked-source download stage now has its own explicit
+[flake-fetch command](locked-source-fetch.md). It does not replace this command's
+static dependency inspection/copy stage or complete offline build validation.

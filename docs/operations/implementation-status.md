@@ -442,3 +442,14 @@ aggregate power readings are explicitly not verified live device samples.
 No output controls are implemented. See [enrollment and enablement](ecoflow-enrollment.md).
 Host and mocked-browser checks do not establish actual account/model support,
 WAN recovery, persistence or deployment. Secrets remain runtime credentials.
+
+## Follow-up: explicit locked GitHub source preparation
+
+`flake-fetch` previews missing locked sources and supports explicit hash-verified
+online prefetch, final registration checks and optional digest-bound retention.
+The source command never evaluates targets or compiles. Source-fetch/offline and
+build/cache CLI regressions passed, and a local Nix tarball fixture verified
+expected hash/path acceptance plus wrong-hash rejection. Real project preview
+reported seven missing sources without fetching. Live GitHub downloads, full
+prepared-set transfer and network-isolated target evaluation/builds remain
+untested or pending. See [locked-source fetch](locked-source-fetch.md).

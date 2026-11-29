@@ -101,3 +101,11 @@ normal contained network-isolated build. Source-tree presence/retention alone
 proves none of those later steps.
 
 Reference: [Nix flake source archiving](https://nix.dev/manual/nix/2.31/command-ref/new-cli/nix3-flake-archive).
+
+## Fetching missing sources
+
+The separate [locked-source fetch command](locked-source-fetch.md) now provides
+an explicit online preparation stage. `flake-fetch` previews by default;
+`--execute --pin` downloads missing hash-verified immutable GitHub source trees
+and retains the final checked set. `flake-inputs` remains read-only unless asked
+to pin existing sources. Neither command certifies offline evaluation/builds.
