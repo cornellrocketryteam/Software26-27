@@ -539,3 +539,13 @@ with explicit keep paths for current and recovery artifacts. Save the JSON and
 check scan/size completeness. Cross-check pending publications and input pins;
 review each artifact's role before proposing removals. This command deletes
 nothing, does not query/change GC roots and does not establish reclaimable space.
+
+### Optional Starlink cached monitoring
+
+The collector/Network card are now implemented and default off. After manual
+model/firmware/route/probe validation, follow [enablement](starlink-status-probe.md)
+to activate the optional service. Compare terminal ping/drop, throughput and
+obstruction with the app. Test route loss, unknown metrics, recovery and reboot,
+with independent WAN probes and local telemetry/commanding still working. No
+actual terminal fields, Linux package build or physical resource/persistence
+behavior has been validated by the host/mocked checks.

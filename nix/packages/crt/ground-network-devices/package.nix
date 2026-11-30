@@ -5,7 +5,7 @@ stdenvNoCC.mkDerivation {
   src = lib.fileset.toSource {
     root = ../../../../ground-station/network-devices;
     fileset = lib.fileset.unions (map (name: ../../../../ground-station/network-devices + "/${name}") [
-      "service.py" "shelly.py" "wan.py" "inspect_omada.py" "ecoflow_probe.py" "ecoflow_monitor.py" "starlink_probe.py" "inventory.json"
+      "service.py" "shelly.py" "wan.py" "inspect_omada.py" "ecoflow_probe.py" "ecoflow_monitor.py" "starlink_probe.py" "starlink_monitor.py" "inventory.json"
     ]);
   };
   nativeBuildInputs = [ python3 makeWrapper ];
@@ -27,6 +27,8 @@ stdenvNoCC.mkDerivation {
     python -m unittest discover -s "$testRoot/tests/platform" -p test_ecoflow_monitor.py
     cp ${../../../../tests/platform/test_starlink_probe.py} "$testRoot/tests/platform/"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_starlink_probe.py
+    cp ${../../../../tests/platform/test_starlink_monitor.py} "$testRoot/tests/platform/"
+    python -m unittest discover -s "$testRoot/tests/platform" -p test_starlink_monitor.py
     python -m unittest discover -s "$testRoot/tests/platform" -p test_wan_monitor.py
     cp ${../../../../tests/platform/test_omada_inspection.py} "$testRoot/tests/platform/"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_omada_inspection.py
@@ -48,6 +50,9 @@ stdenvNoCC.mkDerivation {
     makeWrapper ${python3}/bin/python3 "$out/bin/crt-probe-starlink" \
       --prefix PATH : ${lib.makeBinPath [ grpcurl ]} \
       --add-flags "$out/libexec/ground-network-devices/starlink_probe.py"
+    makeWrapper ${python3}/bin/python3 "$out/bin/crt-monitor-starlink" \
+      --prefix PATH : ${lib.makeBinPath [ grpcurl ]} \
+      --add-flags "$out/libexec/ground-network-devices/starlink_monitor.py"
   '';
   meta = {
     description = "Local network-device status and explicit authenticated Shelly power API";

@@ -333,8 +333,17 @@ and classify input caches/pending outputs before any later deletion or GC.
 ## Backlog versus acceptance
 
 The [active implementation backlog](implementation-backlog.md) lists only work
-that still needs code/capability decisions. The next software block is optional
-Starlink terminal collection/card; Omada API and EcoFlow bank control require
+that still needs code/capability decisions. Optional Starlink terminal collection/card is now implemented, default off;
+Omada API and EcoFlow bank control require
 capability evidence, and Liquid views require physical mappings. This handoff
 retains testing for implemented work separately; a pending test is not a new
 implementation task. Safari camera work remains excluded.
+
+## Optional Starlink collector activation
+
+After the manual terminal probe passes, follow the collector section of
+[Starlink monitoring](starlink-status-probe.md) to explicitly configure its private
+address and enable the separate service. Compare card readings, test terminal
+route loss/recovery and reboot persistence while local telemetry/commanding
+remain available. Without enablement, the card reports not configured and no
+terminal queries run. Actual terminal and native package acceptance are pending.

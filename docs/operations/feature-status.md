@@ -28,7 +28,7 @@ successful tests do not prove every newly committed change is running on the PC.
 | MQTT source timestamps, ordering and deduplication | Producer metadata, SQL storage/deduplication, explicit sessions and profile source-time charts implemented and host/PostgreSQL-tested; arrival partition retained | Timescale/EMQX acceptance, physical LAN clock validation and deployed session/chart acceptance |
 | hybrid-test image with LC2 | Paired image target, firmware routing, LC2 raw/voltage, CSV and profile-aware UI/Grafana implemented and host-tested | Native OSPI builds and combined hardware acceptance |
 | Hybrid/Liquid/test UI and Grafana variants | Commanding runtime-profile routing and views implemented/tested with original styling; legacy Liquid retained | Normal Hybrid and Hybrid-test Grafana implemented/SQL tested; Liquid mapping and real combined deployment remain |
-| Starlink / WAN health | Optional generic TCP-probe backend/card and manual read-only terminal-status probe implemented | Automatic terminal collector/card; native package, terminal model/schema, route and outage acceptance |
+| Starlink / WAN health | Generic TCP probes plus manual terminal probe and optional isolated terminal collector/Network card implemented; defaults off | Native package, real terminal model/schema, route, outage and reboot acceptance |
 | EcoFlow RIVER 2 Pro | Manual enrollment probe, optional isolated read-only collector and Network card implemented; disabled by default; physical electronics only | Live account/device enrollment, model readings, WAN recovery/persistence; AC/DC-bank controls and individual socket control/metering unproven |
 
 The [implementation checkpoint](implementation-status.md) records check scope and
@@ -243,3 +243,12 @@ result links into the store, makes no Docker/Nix calls and authorizes no deletio
 Host tests and a local reports scan passed; PC inventory, protected release/input
 verification and actual reviewed removal remain pending. See
 [artifact inventory](artifact-cleanup-audit.md).
+
+## Optional Starlink terminal collector/card — November 29
+
+Read-only terminal collection now runs in an optional isolated service with
+explicit private IPv4 /32 egress, cached same-origin API and matching Network
+card. Disabled mode starts no terminal traffic. Failed/stale reads hide metrics;
+WAN probes and local controls remain separate. Host, cached Nix and mocked
+browser checks passed. Native/Linux and actual terminal/schema/route acceptance
+remain pending. See [monitoring guide](starlink-status-probe.md).

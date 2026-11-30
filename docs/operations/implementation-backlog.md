@@ -6,24 +6,7 @@ entries. The [feature status](feature-status.md) retains the broader picture;
 [combined return testing](ground-station-return-testing.md) retains acceptance
 steps. Source implementation does not imply that anything new is running on the PC.
 
-## 1. Automatic Starlink terminal collection and Network card
-
-Implemented foundation: explicit status-only `crt-probe-starlink`, bounded and
-filtered, plus separate generic WAN TCP monitoring. Still to implement: optional
-background terminal collection, cached same-origin read API, stale/unavailable
-handling and a read-only Network card. Keep the existing Network styling and
-local commanding independent. Default off, no route changes, terminal control,
-speed tests or cloud-account dependency. Distinguish terminal-reported ping/drop,
-throughput and obstruction from generic WAN observations; unknown fields stay
-unknown. History aggregation/MQTT publication can follow a verified use case;
-they are not prerequisites for a current-status card.
-
-This is the next software block and can be developed with synthetic responses.
-Before enabling it, record the actual model/firmware and the filtered probe result.
-Use [the probe guide](starlink-status-probe.md), including the management-route
-check. Schema/route assumptions remain unverified until that hardware check.
-
-## 2. Real Omada management adapters and camera PoE controls
+## 1. Real Omada management adapters and camera PoE controls
 
 Implemented foundation: addresses/port wiring, static inventory, status API/card
 infrastructure and a bounded read-only management reachability inspection. Still
@@ -45,7 +28,7 @@ are non-PoE. Do not infer SK-AM64B power control from its `.108:1` data connecti
 If a supported interface is absent, keep inventory-only rather than inventing
 endpoints or treating link disable as power off.
 
-## 3. EcoFlow supported output-bank controls and additional metrics
+## 2. EcoFlow supported output-bank controls and additional metrics
 
 Implemented foundation: developer-account enrollment probe, optional isolated
 read-only cloud collector and Network card for SOC and aggregate input/output.
@@ -64,7 +47,7 @@ for this cloud path. Neither computer nor networking is powered by the controlle
 outputs. If the account/model cannot enroll or support the intended action,
 defer/drop that action rather than build an undocumented login workaround.
 
-## 4. Liquid-specific operating UI/Grafana semantic mapping
+## 3. Liquid-specific operating UI/Grafana semantic mapping
 
 Implemented foundation: legacy Liquid firmware/UI retained, selectable build
 profile and profile-routing infrastructure. Still to implement: confirmed Liquid
@@ -77,7 +60,7 @@ pressure ranges and channel/calibration details. Keep the existing Liquid path
 until those facts are supplied. LC2 calibration is separately pending; existing
 raw/voltage display is intentional and should not be replaced with guessed units.
 
-## 5. Final cleanup and any scheduled retention policy
+## 4. Final cleanup and any scheduled retention policy
 
 Implemented foundation: metadata-only artifact inventory and explicit input-pin
 release. Actual reviewed file removal is still an operational task after accepted
@@ -87,6 +70,11 @@ retention behavior is accepted. No broad generation deletion or Docker-volume
 pruning is part of this backlog. See [cleanup inventory](artifact-cleanup-audit.md).
 
 ## Not unfinished implementation
+
+Starlink now has an optional isolated terminal collector, cached read API and
+Network card in source, default off. Its real firmware/schema/route and native
+package acceptance remain pending; see [terminal monitoring](starlink-status-probe.md).
+History/MQTT expansion is optional future work, not a current-card requirement.
 
 These already have source implementations and are tracked in the return checklist:
 PC boot/kiosk persistence, board Ethernet/OSPI and FIT deployment, independent SSH

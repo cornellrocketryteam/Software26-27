@@ -1,7 +1,8 @@
 # Local read-only Starlink status probe
 
-`crt-probe-starlink` is a manual preparation tool, not an enabled collector or
-Network card. Generic WAN TCP probes remain separate. No terminal reboot, stow,
+`crt-probe-starlink` is a manual preparation tool. An optional background
+collector and Network card are also implemented, default off. Generic WAN TCP
+probes remain separate. No terminal reboot, stow,
 update, GPS/location request, cloud login or route modification is implemented.
 Preview makes no network request and does not need grpcurl installed:
 
@@ -77,5 +78,42 @@ reachability requirements. [grpcurl](https://github.com/fullstorydev/grpcurl)
 provides reflection and bounded-call flags used by the probe. Our schema mappings
 are source-observed, not confirmed on our terminal. Host tests use synthetic
 responses and subprocesses only. Model identification, real reflection/schema,
-route, native packaging and fresh readings remain pending. No automatic terminal
-collector, history series, MQTT publication or dashboard card is implemented yet.
+route, native packaging and fresh readings remain pending. The optional collector/card below are implemented against synthetic responses;
+no history series or MQTT publication is implemented.
+
+
+## Optional collector and Network card
+
+After the manual probe and model/route checks succeed, enable these options in
+the intended NixOS deployment configuration:
+
+```nix
+groundStation.starlink = {
+  enable = true;
+  address = "192.168.100.1";
+  intervalSeconds = 10;
+};
+```
+
+Apply through the normal test-activation/acceptance procedure. The separate
+`ground-starlink` service binds HTTP to loopback port 8769; nginx exposes cached
+reads at `/starlink-api/v1/starlink`. API/page reads never query the terminal.
+The service allows network access only to loopback and the explicit terminal
+IPv4 /32. It adds no network-online boot dependency or route, and has resource
+limits, bounded probe execution and control-group shutdown. Query interval is
+5–300 seconds, measured after each completed read. No control operations exist.
+
+When disabled, no collector or terminal traffic is started; nginx returns a
+disabled JSON status and the card shows not configured. When enabled, the card
+shows pending, terminal snapshot, unavailable or stale. A failed/invalid read
+clears old metrics immediately. Results become stale after interval plus ten
+seconds without a completed read; page/API failures also hide readings. The
+API contains no terminal serial or location. Firmware/hardware labels are
+reported values, not authenticated terminal identity.
+
+Later acceptance: compare the card with the app, disconnect the terminal route
+and confirm metrics disappear while LAN telemetry/commanding stay available,
+restore the route and confirm recovery, then reboot and repeat. Do not enable
+terminal controls or modify bridge/uplink power for this check. Host/Nix/mocked
+browser checks passed; actual terminal fields, native Linux build, live route,
+resource limits on hardware and reboot persistence remain unverified.

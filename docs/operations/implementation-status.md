@@ -481,3 +481,13 @@ no file contents, follows no store links and invokes no cleanup/Nix/Docker tools
 Host tests and a real local reports scan passed. PC inventory, release/input/pending
 classification and final reviewed removal remain pending; no space was reclaimed
 by this addition. See [inventory guide](artifact-cleanup-audit.md).
+
+## Follow-up: optional Starlink collector and card
+
+The earlier manual-probe-only status is superseded by an optional isolated
+collector, cached same-origin read API and Network card. Defaults off, explicit
+private address, /32 egress, no online boot dependency/control operations. Unknown,
+failed and stale readings remain unavailable; sample time is explicitly unknown.
+Python/HTTP, TypeScript/build/lint, cached Nix and mocked browser checks passed.
+Native package/real terminal/route/resource/reboot acceptance is pending. See
+[Starlink enablement](starlink-status-probe.md).
