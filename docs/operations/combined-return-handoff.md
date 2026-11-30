@@ -13,6 +13,22 @@ ownership; test it afterwards. Liquid stays on its current mapping.
 
 ## 1. Transfer and verify source — Mac / USB
 
+Prepare a fresh handoff on the **Mac**, from the committed `kaleb_branch` checkout:
+
+```sh
+mkdir -p reports
+python3 scripts/prepare-return-handoff.py --output "reports/return-handoff-$(git rev-parse --short HEAD)"
+```
+
+The output directory must not exist. Preparation does not build, flash, switch
+branches, pull or push. It captures the current commit, uses the guide from that
+commit, verifies a standalone bundle clone, and writes SHA256 checksums. Dirty
+and untracked files are excluded even when the working checkout has local plans.
+Full committed branch history is included; this is not a history-sanitization
+tool. The bundle is source transport, not an offline build cache. Keep runtime
+credentials and private keys outside Git. If preparation fails, its partial new
+directory is removed; an existing handoff is never overwritten.
+
 Copy the complete `return-handoff-<revision>` directory to the PC as
 `~/return-handoff`. On the **mini PC**, logged in as `ground-admin`:
 
@@ -381,3 +397,20 @@ mapping first; enable a single camera only after that. The candidate performs
 one fixed SET with read-back, protects infrastructure and never replays unknown
 commands. Actual ES205GP capability and EAP215-specific radio mapping are not
 verified; unsupported objects remain disabled and may need a separate web adapter.
+
+## Latest source-only consolidation
+
+The combined source includes the optional standalone Omada camera-PoE and radio
+profile paths, Starlink monitoring, and conditional EcoFlow shared-AC controls.
+All need their documented configuration/capability checks before activation;
+no new device control is enabled by generating or copying this bundle. Preserve
+Liquid's existing UI and mappings. Use the Hybrid-test target above for the first
+combined deployment; monitor and camera behavior remain as previously designed.
+
+The host platform suite also contains `test_cameras_serving.py`, a standalone
+Nix integration entry point that requires generated `NGINX_CONFIG` and nginx.
+Plain unittest discovery cannot validate that entry point. Run it through
+`tests/platform/test_cameras_serving.nix` in the supported Nix test environment;
+do not invent an nginx config to make discovery pass. Native Linux package/image
+builds, that camera integration check, and the actual mini-PC/board activation
+remain separate from source-bundle verification.
