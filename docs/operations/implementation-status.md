@@ -491,3 +491,13 @@ failed and stale readings remain unavailable; sample time is explicitly unknown.
 Python/HTTP, TypeScript/build/lint, cached Nix and mocked browser checks passed.
 Native package/real terminal/route/resource/reboot acceptance is pending. See
 [Starlink enablement](starlink-status-probe.md).
+
+## Follow-up: conditional standard-SNMP Omada probe
+
+Manual inventory-bound SNMPv2c GET support is implemented for standard system
+and explicit IF-MIB indexes. Preview reads no community or network; execution is
+one bounded connected-UDP exchange without retries or writes. Host protocol,
+wire-fixture, file-mode and mocked transport tests passed; cached Linux package
+evaluation passed. Actual revision/firmware support, native build, port mappings,
+live PoE and radio metrics remain unverified/unimplemented. See
+[SNMP capability guide](omada-snmp-probe.md).

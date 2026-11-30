@@ -22,7 +22,7 @@ successful tests do not prove every newly committed change is running on the PC.
 | Offline input preparation / portable transfer | Locked-source fetch, static cache preparation, explicit pins and local file-cache export/import implemented and host-tested | Full-size signed transfers, retention/reboot and actual offline evaluation/build acceptance |
 | Cleanup | Read-only artifact audit implemented/tested; some superseded local artifacts removed | PC inventory and reviewed removals; any scheduled GC only after persistence and retained-release acceptance |
 | Network page and inventory | Status UI/backend and manual Shelly controls implemented and host/browser-tested; Omada shows recorded inventory only | Deploy latest PC candidate; actual Omada metrics/control adapter still needed |
-| Omada switches / wireless bridges | IPs/wiring recorded; no real management adapter yet | Firmware/API inspection, metrics, then reviewed camera-port power controls |
+| Omada switches / wireless bridges | IPs/wiring plus HTTP and manual standard-SNMP inspection tools; no automatic management adapter yet | Firmware/API inspection, metrics, then reviewed camera-port power controls |
 | Shelly plugs | Local RPC backend and manual control UI implemented/tested; two entries intentionally disabled | Addresses, identities/load mapping and real on/off/read-back acceptance |
 | Three operating-profile definitions | Definitions, opt-in compiler and runtime sensor/FSW policy implemented and host-tested | Native build and physical acceptance; Liquid mapping; saved base wiring retained |
 | MQTT source timestamps, ordering and deduplication | Producer metadata, SQL storage/deduplication, explicit sessions and profile source-time charts implemented and host/PostgreSQL-tested; arrival partition retained | Timescale/EMQX acceptance, physical LAN clock validation and deployed session/chart acceptance |
@@ -252,3 +252,12 @@ card. Disabled mode starts no terminal traffic. Failed/stale reads hide metrics;
 WAN probes and local controls remain separate. Host, cached Nix and mocked
 browser checks passed. Native/Linux and actual terminal/schema/route acceptance
 remain pending. See [monitoring guide](starlink-status-probe.md).
+
+## Manual standard SNMP Omada probe — November 29
+
+An inventory-bound, preview-by-default SNMPv2c GET probe now reads standard system
+information and explicitly selected IF-MIB indexes, with strict response checks
+and private runtime community files. No SET, PoE action, route/configuration
+change or automatic poll is implemented. Firmware/revision support and physical
+index mappings remain unknown. Host tests and cached Linux packaging evaluate;
+no real device/native package validation occurred. See [SNMP probe](omada-snmp-probe.md).

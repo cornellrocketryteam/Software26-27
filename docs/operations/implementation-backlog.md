@@ -9,7 +9,10 @@ steps. Source implementation does not imply that anything new is running on the 
 ## 1. Real Omada management adapters and camera PoE controls
 
 Implemented foundation: addresses/port wiring, static inventory, status API/card
-infrastructure and a bounded read-only management reachability inspection. Still
+infrastructure, bounded HTTP inspection and a manual inventory-bound SNMPv2c
+GET probe for standard system/explicit-interface fields. See
+[SNMP capability probe](omada-snmp-probe.md). Its support on installed hardware
+is unverified; it is not a polling/UI adapter or PoE control. Still
 to implement: authenticated model/firmware-specific link/PoE reads for ES205GP,
 bridge association/signal/rate/uptime metrics where supported, then explicit
 camera-port power operations with confirmation, read-back and no automatic retry

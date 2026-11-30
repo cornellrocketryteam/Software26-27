@@ -347,3 +347,11 @@ address and enable the separate service. Compare card readings, test terminal
 route loss/recovery and reboot persistence while local telemetry/commanding
 remain available. Without enablement, the card reports not configured and no
 terminal queries run. Actual terminal and native package acceptance are pending.
+
+## Optional Omada SNMP capability check
+
+After recording actual model/revision/firmware, use the
+[manual standard SNMP probe](omada-snmp-probe.md) only if a supported read-only
+community is configured. Preview makes no request; explicit execution performs
+one standard GET. It does not configure SNMP, upgrade firmware or enable PoE
+writes. Record verified interface mappings for the later management adapter.

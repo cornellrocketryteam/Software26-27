@@ -549,3 +549,13 @@ obstruction with the app. Test route loss, unknown metrics, recovery and reboot,
 with independent WAN probes and local telemetry/commanding still working. No
 actual terminal fields, Linux package build or physical resource/persistence
 behavior has been validated by the host/mocked checks.
+
+### Conditional Omada standard SNMP read
+
+First record exact hardware revision/region/firmware and whether a supported
+read-only SNMP mode already exists. The [SNMP probe guide](omada-snmp-probe.md)
+explains conditional support and preview/explicit GET commands. Do not assume
+web credentials are an SNMP community or upgrade firmware blindly. Compare
+system/interface results with management UI and verify index-to-port mapping.
+This is not a PoE/radio adapter; all power writes remain disabled. Native package,
+live SNMP and installed-firmware support are still unverified.
