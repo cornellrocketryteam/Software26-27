@@ -13,6 +13,6 @@ export default function OmadaReadings({status,current}:{status:OmadaStatus;curre
       <thead><tr><th>Index</th><th>Description</th><th>Operational state</th><th>Reported speed</th></tr></thead>
       <tbody>{status.interfaces.map(row=><tr key={row.ifIndex}><td>{row.ifIndex}</td><td>{fresh?row.description??'Unknown':'Unknown'}</td><td>{fresh&&row.operStatus!==null?states[row.operStatus]:'Unknown'}</td><td>{fresh&&row.highSpeedMbps!==null?row.highSpeedMbps+' Mbps':'Unavailable'}</td></tr>)}</tbody>
     </table></div>}
-    <p className="mt-2">Read-only SNMPv2c. These are interface readings, not PoE, radio signal or measured throughput. No power controls.</p>
+    <p className="mt-2">Read-only interface readings are not PoE state, radio signal or measured throughput.</p>
   </div>;
 }

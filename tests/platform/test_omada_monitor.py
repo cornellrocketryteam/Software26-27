@@ -37,6 +37,23 @@ class OmadaMonitorTests(unittest.TestCase):
   try:
    self.assertTrue(entered.wait(1));self.assertTrue(self.monitor.status()['stale'])
   finally:release.set();worker.join(2)
+ def test_poe_write_unknown_invalidates_cache_and_busy_does_not_queue(self):
+  import copy
+  from test_omada_poe import DEVICE as POE
+  from omada_poe import OBJECT,ADMIN,DETECTION,PoeBusy
+  from shelly import UnknownOutcome
+  device=copy.deepcopy(POE);device['snmp']['version']='2c'
+  values={OBJECT:'1.3.6.1.4.1.11863.1',ADMIN+'.1.3':1,DETECTION+'.1.3':3}
+  monitor=OmadaMonitor(device,{'community':'read','writeCommunity':'write'},query=lambda *args:values)
+  monitor.tick();binding=monitor.poe.binding
+  with self.assertRaises(ValueError):monitor.set_port_power(1,False,'b'*64)
+  monitor.operation.acquire()
+  try:
+   with self.assertRaises(PoeBusy):monitor.set_port_power(1,False,binding)
+  finally:monitor.operation.release()
+  monitor.poe.write=lambda *args:(_ for _ in ()).throw(TimeoutError())
+  with self.assertRaises(UnknownOutcome):monitor.set_port_power(1,False,binding)
+  self.assertTrue(monitor.status()['stale']);self.assertFalse(monitor.status()['poePorts'][0]['canSetPower'])
  def test_check_config_never_starts_polling(self):
   import contextlib,io,json,tempfile
   from unittest.mock import patch

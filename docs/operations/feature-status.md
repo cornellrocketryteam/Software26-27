@@ -22,7 +22,7 @@ successful tests do not prove every newly committed change is running on the PC.
 | Offline input preparation / portable transfer | Locked-source fetch, static cache preparation, explicit pins and local file-cache export/import implemented and host-tested | Full-size signed transfers, retention/reboot and actual offline evaluation/build acceptance |
 | Cleanup | Read-only artifact audit implemented/tested; some superseded local artifacts removed | PC inventory and reviewed removals; any scheduled GC only after persistence and retained-release acceptance |
 | Network page and inventory | Status UI/backend and manual Shelly controls implemented and host/browser-tested; Omada shows recorded inventory only | Deploy latest PC candidate; actual Omada metrics/control adapter still needed |
-| Omada switches / wireless bridges | HTTP/manual SNMP tools plus optional cached standard-SNMP system/interface readings on Network cards | Actual support/index configuration and acceptance; vendor PoE/radio metrics and camera-port controls still missing |
+| Omada switches / wireless bridges | Standard reads plus conditional standard-MIB camera PoE API/UI and verified-OID radio profile path implemented; shipped disabled | Actual PSE support/mapping/write acceptance; verified EAP215 radio mapping or model-specific web adapter still needed |
 | Shelly plugs | Local RPC backend and manual control UI implemented/tested; two entries intentionally disabled | Addresses, identities/load mapping and real on/off/read-back acceptance |
 | Three operating-profile definitions | Definitions, opt-in compiler and runtime sensor/FSW policy implemented and host-tested | Native build and physical acceptance; Liquid mapping; saved base wiring retained |
 | MQTT source timestamps, ordering and deduplication | Producer metadata, SQL storage/deduplication, explicit sessions and profile source-time charts implemented and host/PostgreSQL-tested; arrival partition retained | Timescale/EMQX acceptance, physical LAN clock validation and deployed session/chart acceptance |
@@ -279,3 +279,13 @@ reported disabled/zero and clear fields on stale/failure/offline. This adds no
 cloud request or controls. Host, UI/build/lint, cached Nix and mocked browser
 checks passed; model-specific support/meaning remains unverified. See
 [EcoFlow readings](ecoflow-enrollment.md).
+
+## Standalone Omada camera PoE and radio profile path
+
+Standalone direct-IP management is confirmed. A conditional Power Ethernet MIB
+read/SET/read-back path now spans transport, camera-only authenticated API,
+mapping-bound confirmation UI and unknown-outcome handling. Bridge radio
+profiles/readings are configurable without default/guessed OIDs. No controller
+or firmware changes are made. Actual ES205GP PSE support is unverified and an
+EAP215-specific radio mapping remains unfinished. See
+[standalone integration](standalone-omada-controls.md).

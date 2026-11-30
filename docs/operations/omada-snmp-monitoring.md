@@ -95,3 +95,8 @@ still available, then restore it and reboot. Do not use bridge/uplink power cuts
 for this check. Host, API, parser/build/lint, cached Nix and mocked desktop/mobile
 checks are software evidence only. Camera PoE buttons and vendor radio metrics
 are not implemented by this adapter.
+
+The separate [standalone capability/control guide](standalone-omada-controls.md)
+now covers opt-in standard-PSE reads/camera SET/read-back and explicit vendor radio
+profiles. Prior interface-only/no-control statements describe the base adapter;
+no control/profile becomes active without that additional explicit configuration.

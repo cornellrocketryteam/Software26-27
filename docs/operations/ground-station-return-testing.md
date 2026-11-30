@@ -577,3 +577,14 @@ device time estimate's units and charge/discharge/sentinel meaning before using
 it. Ensure cloud failure/stale/offline hides these fields. These are read-only
 community mappings, not verified live power delivery, per-socket metering or
 bank controls. Actual model semantics remain unverified.
+
+### Standalone camera PoE commissioning and radio mappings
+
+Use [standalone controls](standalone-omada-controls.md) as one integrated handoff:
+read-only PSE-index GETs first, verify actual device/PSE/physical mapping, then
+explicitly enroll one camera and check administrative read-back plus video
+recovery. Shipped configs contain no active writes. All bridge/uplink/board ports
+remain protected. Confirm no SET on boot/page load/reconnect and no replay after
+unknown outcomes. The radio profile API/UI is implemented but actual EAP215 OID
+mapping is not supplied. Unsupported MIBs require actual standalone interface
+work, not forcing an example profile. No hardware compatibility was established.

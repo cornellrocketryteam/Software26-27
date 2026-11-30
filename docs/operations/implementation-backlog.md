@@ -11,13 +11,17 @@ steps. Source implementation does not imply that anything new is running on the 
 Implemented foundation: addresses/port wiring, HTTP/manual SNMP probes and an
 optional cached SNMPv2c collector with standard system/explicit IF-MIB readings
 on existing Network cards. See [SNMP monitoring](omada-snmp-monitoring.md).
-Still to implement: model/firmware-compatible PoE reads, bridge association/
-signal/rate metrics where supported, and camera-port power operations with
-confirmation, read-back and no replay for unknown outcomes. No physical port
-mapping or installed-firmware support is inferred from standard SNMP readings.
+Conditional POWER-ETHERNET-MIB reads/camera controls and verified-OID bridge
+radio read/API/UI profiles are now implemented; see [standalone controls](standalone-omada-controls.md).
+Still unfinished: verified EAP215-specific radio OID mappings, and any device-
+specific standalone web adapter needed if installed firmware lacks these MIBs.
+Actual MIB support, writable capability and physical mappings are unverified;
+no endpoint or mapping is inferred from the model name.
 
-Needed evidence: installed hardware/firmware versions, standalone versus
-controller management, available documented interface, and actual read responses.
+Standalone direct-IP management is operator-confirmed; no controller is required
+by the candidate path. Needed evidence: exact hardware/firmware versions, actual
+MIB/read responses and compatible writable interface. Latest firmware varies by
+hardware revision and does not itself establish the supported MIB objects.
 Run the existing Omada inspection and record model/version from each device's
 management page; do not export passwords, cookies or raw authentication captures.
 IPs: switches `.100`, `.107`, `.108`; bridges `.101`, `.109`, all on

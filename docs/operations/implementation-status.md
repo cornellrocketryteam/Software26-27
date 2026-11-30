@@ -521,3 +521,14 @@ offline/failure/stale clears values, and older aggregate-only responses remain
 compatible. Host, UI/build/lint, cached Nix and mocked browser checks passed.
 Actual model/field semantics remain unverified; controls and per-socket functions
 remain unfinished/unproven. See [EcoFlow guide](ecoflow-enrollment.md).
+
+## Follow-up: integrated standalone Omada controls
+
+Conditional RFC3621 PoE reads/one-shot SET/read-back now span SNMP transport,
+reported-object/mapping preflight, cached status, authenticated camera-only API
+and existing-style confirmation UI. Unknowns invalidate current data; no replay,
+queued power, controller or startup writes. Runtime write credentials stay private.
+Verified-OID TP-Link radio profiles and UI are implemented without guessed EAP215
+OIDs. Software/loopback/mocked checks do not establish actual PSE support, physical
+mapping, writable permissions or the unfinished EAP215 vendor mapping. See
+[standalone guide](standalone-omada-controls.md).

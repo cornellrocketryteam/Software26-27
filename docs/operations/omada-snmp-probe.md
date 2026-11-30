@@ -115,3 +115,9 @@ transport/file tests and cached Linux packaging evaluation passed only.
 
 Protocol references: [SNMP operations](https://www.rfc-editor.org/rfc/rfc3416.html),
 [IF-MIB](https://www.rfc-editor.org/rfc/rfc2863.html).
+
+Read-only `--poe-index GROUP/INDEX` inspection is now available. It GETs standard
+PSE administrative/detection objects without SET and without claiming a physical
+port mapping. See [standalone commissioning](standalone-omada-controls.md).
+The manual probe still offers no write operation; conditional controls live in
+the authenticated, separately configured API/UI path.

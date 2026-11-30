@@ -5,6 +5,8 @@ import WanStatusPanel from './WanStatusPanel';
 import EcoflowStatusPanel from './EcoflowStatusPanel';
 import StarlinkStatusPanel from './StarlinkStatusPanel';
 import OmadaReadings from './OmadaReadings';
+import PoeReadings from './PoeReadings';
+import {canControlPoe,parsePoeReply} from './poe';
 import {canControlPower, parseNetworkSnapshot, parsePowerReply} from './networkDevices';
 import type {NetworkSnapshot} from './networkDevices';
 
@@ -22,7 +24,7 @@ export default function NetworkDevicesPage() {
   const [token, setToken] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState<{id: string; address: string; load: string; on: boolean} | null>(null);
+  const [pending, setPending] = useState<{id: string; address: string; load: string; on: boolean;port?:number;binding?:string} | null>(null);
   const epoch = useRef(0); const writing = useRef(false); const mounted = useRef(false);
   const postController = useRef<AbortController | null>(null);
   const [error, setError] = useState('');
@@ -58,20 +60,23 @@ export default function NetworkDevicesPage() {
     const action = pending;
     const device = snapshot?.devices.find(value => value.id === action?.id);
     const current = !error && receivedAt > 0 && performance.now() - receivedAt < 8000;
+    const port=device?.poePorts?.find(p=>p.port===action?.port);
+    const eligible=!!device&&(action?.port!==undefined?!!port&&canControlPoe(snapshot,device,port,token,current,writing.current):canControlPower(snapshot,device,token,current,writing.current));
     setPending(null);
-    if (!action || !device || !canControlPower(snapshot, device, token, current, writing.current)
-      || device.address !== action.address || device.connectedLoad !== action.load || device.output === action.on) {
+    if (!action || !device || !eligible
+      || device.address !== action.address || (action.port!==undefined?port?.connectedDevice!==action.load||port?.binding!==action.binding||port?.adminEnabled===action.on:device.connectedLoad !== action.load || device.output === action.on)) {
       setNotice('Power request cancelled: status or device configuration changed.'); return;
     }
     writing.current = true; epoch.current++; setBusy(true); setReceivedAt(0);
     const controller = new AbortController(); postController.current = controller;
     const deadline = setTimeout(() => controller.abort(), 8000);
-    setNotice('Sending explicit power request; awaiting relay readback…');
+    setNotice(action.port!==undefined?'Sending explicit camera PoE request; awaiting administrative readback…':'Sending explicit power request; awaiting relay readback…');
     try {
-      const response = await fetch(`/network-api/v1/devices/${encodeURIComponent(action.id)}/output`, {
+      const suffix=action.port!==undefined?`ports/${action.port}/power`:'output';
+      const response = await fetch(`/network-api/v1/devices/${encodeURIComponent(action.id)}/${suffix}`, {
         method: 'POST', redirect: 'error', credentials: 'omit', cache: 'no-store', signal: controller.signal,
         headers: {'Content-Type': 'application/json', Authorization: `Bearer ${token}`},
-        body: JSON.stringify({on: action.on}),
+        body: JSON.stringify(action.port!==undefined?{on:action.on,binding:action.binding}:{on: action.on}),
       });
       if (response.status === 403) {
         if (mounted.current) {setToken(''); setNotice('Operator authorization rejected. Controls locked.');} return;
@@ -81,9 +86,10 @@ export default function NetworkDevicesPage() {
         return;
       }
       if (!response.ok) throw new Error('Power outcome unknown');
-      const reply = parsePowerReply(await response.json(), action.on);
+      const raw=await response.json();
+      const reply = action.port!==undefined?parsePoeReply(raw,action.on,action.port):parsePowerReply(raw, action.on);
       if (mounted.current) {
-        setNotice(reply.confirmed ? `Relay reported ${reply.output ? 'On' : 'Off'}. Waiting for fresh status; this does not prove the attached load is operating.`
+        setNotice(reply.confirmed ? action.port!==undefined?`PoE configuration reported ${reply.output?'Enabled':'Disabled'}. Waiting for fresh status; camera health is not confirmed.`:`Relay reported ${reply.output ? 'On' : 'Off'}. Waiting for fresh status; this does not prove the attached load is operating.`
           : `Request not confirmed: relay reported ${reply.output ? 'On' : 'Off'}. Inspect before another request.`);
         if (!reply.confirmed) setToken('');
       }
@@ -103,7 +109,7 @@ export default function NetworkDevicesPage() {
       <button onClick={() => navigate('/stations')} className="bg-white border-[4px] border-black rounded-3xl px-6 py-2 text-lg font-inter">Back to stations</button>
     </header>
     <main className="p-4 sm:p-8">
-      <p className="mb-4">Device status and recorded wiring. Shelly power requests require configured loads, fresh status and operator authorization.</p>
+      <p className="mb-4">Device status and recorded wiring. Power requests require configured loads, fresh status and operator authorization.</p>
       <WanStatusPanel />
       <StarlinkStatusPanel />
       <EcoflowStatusPanel />
@@ -119,11 +125,11 @@ export default function NetworkDevicesPage() {
         <p>{snapshot?.powerWritesConfigured ? 'Authorization is checked by the server for each request. Token is not saved.' : 'Power writes are not configured on the server.'}</p>
       </div>
       {notice && <p role="status" className="mb-4 font-semibold">{notice}</p>}
-      {pending && <div role="dialog" aria-modal="true" aria-label="Confirm plug power" className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+      {pending && <div role="dialog" aria-modal="true" aria-label={pending.port!==undefined?'Confirm camera PoE':'Confirm plug power'} className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
         <div className="bg-[#D9D9D9] border-[6px] border-black rounded-3xl p-6 max-w-lg">
           <h2 className="text-2xl font-semibold">Turn {pending.on ? 'On' : 'Off'} {pending.id}?</h2>
-          <p>{pending.load} · {pending.address}</p>
-          <p className="my-3">This sends an immediate relay request. Confirm the connected load is ready.</p>
+          <p>{pending.load} · {pending.address}{pending.port!==undefined?` · port ${pending.port}`:''}</p>
+          <p className="my-3">{pending.port!==undefined?'This changes camera PoE immediately. The stream may stop; turning PoE on does not prove camera recovery.':'This sends an immediate relay request. Confirm the connected load is ready.'}</p>
           <button onClick={() => void confirmPower()} className="bg-[#E27D7D] border-[4px] border-black rounded-xl px-4 py-2 mr-3">Confirm power request</button>
           <button onClick={() => setPending(null)} className="bg-white border-[4px] border-black rounded-xl px-4 py-2">Cancel</button>
         </div>
@@ -147,6 +153,13 @@ export default function NetworkDevicesPage() {
                 </button>)}</div>
                 {Object.entries(metrics).map(([key, [label, unit]]) => <p key={key}>{label}: {current && device.metrics[key] !== undefined ? `${device.metrics[key]} ${unit}` : 'Unavailable'}</p>)}
               </> : device.snmp ? <OmadaReadings status={device.snmp} current={current} /> : <p>Live metrics are pending management-interface inspection.</p>}
+              {device.radio&&<div className="mt-3"><h3 className="font-semibold">Bridge radio · verified MIB profile</h3>
+                <p>RSSI: {current&&device.radio.rssiDbm!==null?device.radio.rssiDbm+' dBm':'Unknown'} · SNR: {current&&device.radio.snrDb!==null?device.radio.snrDb+' dB':'Unknown'}</p>
+                <p>Reported RX/TX rate: {current?device.radio.rxRateMbps??'Unknown':'Unknown'} / {current?device.radio.txRateMbps??'Unknown':'Unknown'} Mbps</p>
+                <p>Association: {current&&device.radio.associated!==null?device.radio.associated?'Reported associated':'Reported disconnected':'Unknown'}</p>
+                <p>Peer direction and MIB scaling require device verification; rates are not measured throughput.</p></div>}
+              {device.poePorts&&<PoeReadings device={device} snapshot={snapshot} token={token} fresh={fresh} busy={busy}
+                onSelect={(port,on)=>setPending({id:device.id,address:device.address!,load:port.connectedDevice!,on,port:port.port,binding:port.binding})}/>}
               {device.ports && <div className="overflow-x-auto mt-3"><table className="w-full text-left">
                 <caption className="text-left font-semibold mb-2">Recorded port wiring · not live port state</caption>
                 <thead><tr><th className="pr-3">Port</th><th className="pr-3">Connection</th><th>Capability</th></tr></thead>

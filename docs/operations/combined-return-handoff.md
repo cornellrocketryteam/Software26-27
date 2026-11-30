@@ -371,3 +371,13 @@ AC/12V output watts, reported enabled flags and a device time estimate from the
 same quota response. Compare with the actual app after enrollment; missing fields
 remain unknown. No bank control is implemented, and the estimate is not assured
 runtime. Test offline/stale clearing with the existing cloud-read acceptance.
+
+## Integrated standalone Omada commissioning
+
+The [standalone guide](standalone-omada-controls.md) covers the full conditional
+PSE read/camera-control path and bridge radio profile fields. Do not install a
+controller or blindly update firmware. Prove read-only PSE support and physical
+mapping first; enable a single camera only after that. The candidate performs
+one fixed SET with read-back, protects infrastructure and never replays unknown
+commands. Actual ES205GP capability and EAP215-specific radio mapping are not
+verified; unsupported objects remain disabled and may need a separate web adapter.

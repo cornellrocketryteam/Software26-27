@@ -84,10 +84,13 @@ def numeric(field):
     return int.from_bytes(raw,'big',signed=tag==2)
 
 
-def request_oids(indexes):
+def request_oids(indexes,poe_indexes=()):
     if not isinstance(indexes,list) or len(indexes)>8 or any(type(n) is not int or not 1<=n<=65535 for n in indexes) or len(set(indexes))!=len(indexes):
         raise ProbeError('Expected up to eight unique explicit interface indexes')
-    return list(SYSTEM.values())+[oid+'.'+str(index) for index in indexes for oid in INTERFACE.values()]
+    if not isinstance(poe_indexes,(list,tuple)) or len(poe_indexes)>4 or any(not isinstance(pair,(list,tuple)) or len(pair)!=2 or any(type(n) is not int or not 1<=n<=65535 for n in pair) for pair in poe_indexes):raise ProbeError('Invalid explicit PSE indexes')
+    if len(set(tuple(pair) for pair in poe_indexes))!=len(poe_indexes):raise ProbeError('Duplicate PSE indexes')
+    return list(SYSTEM.values())+[oid+'.'+str(index) for index in indexes for oid in INTERFACE.values()]+[
+        '1.3.6.1.2.1.105.1.1.1.'+column+'.'+str(group)+'.'+str(index) for group,index in poe_indexes for column in ('3','6')]
 
 
 def encode_request(community,request_id,oids):
@@ -149,6 +152,21 @@ def query(address,community,oids):
     return decode_response(response,community,request_id,oids)
 
 
+def set_poe_admin(address,community,group,index,on):
+    """One fixed POWER-ETHERNET-MIB SET. Never retries; caller must read back."""
+    if any(type(v) is not int or not 1<=v<=65535 for v in (group,index)) or type(on) is not bool:
+        raise ProbeError('Invalid PoE index/state')
+    oid='1.3.6.1.2.1.105.1.1.1.3.'+str(group)+'.'+str(index)
+    request_id=secrets.randbelow(2**31-1)+1
+    row=tlv(0x30,tlv(6,oid_bytes(oid))+integer(1 if on else 2))
+    pdu=tlv(0xa3,integer(request_id)+integer(0)+integer(0)+tlv(0x30,row))
+    packet=tlv(0x30,integer(1)+tlv(4,community)+pdu)
+    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as peer:
+        peer.settimeout(2);peer.connect((address,161));peer.send(packet);response=peer.recv(16385)
+    values=decode_response(response,community,request_id,[oid])
+    if values.get(oid)!=(1 if on else 2):raise ProbeError('Unexpected SET acknowledgement')
+
+
 def report(device,indexes,values):
     def number(oid,maximum=2**32-1):
         value=values.get(oid)
@@ -175,16 +193,23 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inventory',type=Path,default=Path(__file__).with_name('inventory.json'))
     parser.add_argument('--device',required=True);parser.add_argument('--interface-index',action='append',type=int,default=[])
+    parser.add_argument('--poe-index',action='append',default=[],help='explicit read-only PSE group/index, not a physical-port claim')
     parser.add_argument('--credentials-file',type=Path);parser.add_argument('--execute',action='store_true');args=parser.parse_args(argv)
     try:
         matches=[d for d in targets(json.loads(args.inventory.read_text())) if d['id']==args.device]
         if len(matches)!=1:raise ProbeError('Expected recorded Omada device')
-        device=matches[0];oids=request_oids(args.interface_index)
+        device=matches[0];poe_indexes=[tuple(int(v) for v in item.split('/')) for item in args.poe_index];oids=request_oids(args.interface_index,poe_indexes)
         if not args.execute:
             print(json.dumps({'execute':False,'device':device['id'],'address':device['address'],'port':161,'readOnly':True,'oids':oids}));return
         if args.credentials_file is None:raise ProbeError('Runtime credential file required')
         community=read_community(args.credentials_file)
-        print(json.dumps(report(device,args.interface_index,query(device['address'],community,oids))))
+        values=query(device['address'],community,oids);output=report(device,args.interface_index,values)
+        if poe_indexes:
+            output['poeCandidates']=[]
+            for group,index in poe_indexes:
+                suffix='.'+str(group)+'.'+str(index);admin=values.get('1.3.6.1.2.1.105.1.1.1.3'+suffix);detect=values.get('1.3.6.1.2.1.105.1.1.1.6'+suffix)
+                output['poeCandidates'].append({'group':group,'index':index,'adminEnabled':admin==1 if type(admin) is int and admin in (1,2) else None,'detectionStatus':detect if type(detect) is int and detect in range(1,7) else None})
+        print(json.dumps(output))
     except (ProbeError,OSError,ValueError):
         parser.exit(1,'Omada SNMP read failed. Check recorded device, supported firmware, enabled read-only SNMP and private credential file.\n')
 

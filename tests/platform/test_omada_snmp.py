@@ -66,4 +66,16 @@ class OmadaSNMP(unittest.TestCase):
         self.assertEqual(value['managementUptimeSeconds'],0)
         self.assertIsNone(value['interfaces'][0]['operStatus'])
         self.assertFalse(value['physicalPortMappingVerified']);self.assertFalse(value['powerWritesEnabled'])
+    def test_fixed_poe_set_transport_is_one_packet(self):
+        from unittest.mock import MagicMock
+        oid='1.3.6.1.2.1.105.1.1.1.3.1.3'
+        row=m.tlv(0x30,m.tlv(6,m.oid_bytes(oid))+m.integer(2))
+        response=m.tlv(0x30,m.integer(1)+m.tlv(4,b'write')+m.tlv(0xa2,m.integer(12)+m.integer(0)+m.integer(0)+m.tlv(0x30,row)))
+        peer=MagicMock();peer.recv.return_value=response
+        with patch.object(m.socket,'socket') as factory,patch.object(m.secrets,'randbelow',return_value=11):
+            factory.return_value.__enter__.return_value=peer
+            m.set_poe_admin('192.168.1.107',b'write',1,3,False)
+        peer.send.assert_called_once();packet=peer.send.call_args.args[0]
+        self.assertEqual(m.sequence(packet,0x30,3)[2][0],0xa3)
+        peer.recv.assert_called_once_with(16385)
 if __name__=='__main__':unittest.main()

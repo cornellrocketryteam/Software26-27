@@ -49,6 +49,39 @@ class NetworkTests(unittest.TestCase):
         with self.assertRaises(ValueError):registry.set_output('switch',True)
         adapter.set_output.assert_not_called()
 
+    def test_camera_poe_api_requires_token_and_binding_and_never_replays_unknown(self):
+        from unittest.mock import Mock
+        device={'id':'fill-poe-1','kind':'omada-switch','model':'fixture','address':'192.168.1.107','adapterEnabled':True,
+                'ports':[{'port':1,'connectedDevice':'fillcam0','poeCapable':True,'connectivityCritical':False}]}
+        adapter=Mock();adapter.status.return_value={'state':'available','output':None,'metrics':{},'stale':False,'lastSuccessUnixMs':1}
+        adapter.set_port_power.return_value={'port':1,'requestedOn':False,'confirmed':True,'adminEnabled':False,'dispatched':True}
+        registry=self.module.DeviceRegistry({'schemaVersion':1,'devices':[device]},omada_factory=lambda d,c:adapter)
+        path='/v1/devices/fill-poe-1/ports/1/power';token='fixture-operator-token-at-least-24';body={'on':False,'binding':'a'*64}
+        status,_,_=self.http_request(registry,token=token,method='POST',path=path,body=body)
+        self.assertEqual(status,403);adapter.set_port_power.assert_not_called()
+        status,_,_=self.http_request(registry,token=token,supplied=token,method='POST',path=path,body={'on':False})
+        self.assertEqual(status,400);adapter.set_port_power.assert_not_called()
+        status,reply,_=self.http_request(registry,token=token,supplied=token,method='POST',path=path,body=body)
+        self.assertEqual(status,200);self.assertTrue(reply['confirmed'])
+        adapter.set_port_power.assert_called_once_with(1,False,'a'*64)
+        adapter.set_port_power.reset_mock();adapter.set_port_power.side_effect=self.module.UnknownOutcome('fixture')
+        status,reply,_=self.http_request(registry,token=token,supplied=token,method='POST',path=path,body=body)
+        self.assertEqual(status,503);self.assertEqual(reply['outcome'],'unknown');self.assertEqual(adapter.set_port_power.call_count,1)
+
+    def test_runtime_credentials_reject_symlinks_and_fifo(self):
+        import os,tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'credentials';path.write_text('{"devices":{}}');path.chmod(0o600)
+            self.assertEqual(self.module.read_private_json(path),{'devices':{}})
+            path.chmod(0o644)
+            with self.assertRaises(ValueError):self.module.read_private_json(path)
+            path.chmod(0o600);link=Path(d)/'link';link.symlink_to(path)
+            with self.assertRaises((ValueError,OSError)):self.module.read_private_json(link)
+            fifo=Path(d)/'fifo';os.mkfifo(fifo,0o600)
+            # Existing readers can block on special files; run only after the
+            # symlink assertion establishes the descriptor-based implementation.
+            with self.assertRaises(ValueError):self.module.read_private_json(fifo)
+
     def test_writes_require_explicit_opt_in_and_load_mapping(self):
         registry=self.fixture()
         registry.devices['plug'].pop('powerControlEnabled')
