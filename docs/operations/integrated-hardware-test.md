@@ -297,3 +297,10 @@ TLS verification are retained. The same fetch helper can prefetch those exact
 archives natively on an online Mac, avoiding VM network-path timeouts before
 building/copying the PC closure. Runtime image pulls remain disabled; these are
 build-time downloads, not a field/WAN dependency.
+
+The Mac native Linux builder can expose ncurses' case-hacked `l` directory to
+initramfs assembly. The ground-station module copies the four required console
+entries into a normal directory before assembly, accepting ordinary Linux paths
+or the observed `l~nix~case~hack~1` fallback. Missing entries still fail the build.
+The copied output does not retain links to Mac-specific paths; console support
+remains enabled. See [the upstream report](https://github.com/NixOS/nixpkgs/issues/550124).
