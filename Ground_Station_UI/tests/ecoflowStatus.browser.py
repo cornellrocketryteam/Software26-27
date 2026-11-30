@@ -38,7 +38,8 @@ with sync_playwright() as p:
         expect(panel.get_by_text('AC output: 0.0 W · Reported disabled',exact=True)).to_be_visible()
         expect(panel.get_by_text('12V DC output: 12.0 W · Reported enabled',exact=True)).to_be_visible()
         expect(panel.get_by_text('Device time estimate: 90.0 min',exact=True)).to_be_visible()
-        assert panel.get_by_role('button').count()==0
+        expect(panel.get_by_role('button',name='Turn AC bank on',exact=True)).to_be_disabled()
+        expect(panel.get_by_role('button',name='Turn AC bank off',exact=True)).to_be_disabled()
         page.get_by_label('Operator token (this page only)').fill('fixture-operator-token-at-least-24')
         on = page.get_by_role('button', name='Turn on', exact=True)
         for state, label in [('stale','Cloud reads are stale'),('cloud-reports-offline','Cloud reports power station offline'),('down','EcoFlow monitoring unavailable'),('disabled','Monitoring not configured')]:

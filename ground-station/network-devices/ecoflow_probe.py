@@ -15,7 +15,7 @@ import urllib.request
 HOSTS = {'us': 'api.ecoflow.com', 'eu': 'api-e.ecoflow.com'}
 LIMIT = 1024 * 1024
 METRIC_LIMITS = {'batteryPercent':100,'inputWatts':10000,'outputWatts':10000,
-                 'acOutputWatts':10000,'dc12vOutputWatts':10000,'remainingMinutes':5000}
+                 'acOutputWatts':10000,'dc12vOutputWatts':10000,'remainingMinutes':5000,'usbCOutputWatts':10000}
 FLAGS = ('acOutputEnabled','dc12vOutputEnabled')
 
 
@@ -38,6 +38,7 @@ def read_credentials(path):
     if len(raw) > 8192:
         raise ProbeError('Credentials file too large')
     value = json.loads(raw)
+    if not isinstance(value,dict):raise ProbeError('Invalid developer credentials')
     for key in ('accessKey', 'secretKey'):
         if not isinstance(value.get(key), str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,512}', value[key]):
             raise ProbeError('Invalid developer credentials')
@@ -85,6 +86,7 @@ def metrics(data):
         ('acOutputWatts', 'inv.outputWatts', 10000),
         ('dc12vOutputWatts', 'pd.carWatts', 10000),
         ('remainingMinutes', 'pd.remainTime', 5000),
+        ('usbCOutputWatts', 'pd.typec1Watts', 10000),
     ):
         value = data.get(key)
         result[name] = value if type(value) in (int, float) and math.isfinite(value) and 0 <= value <= maximum else None

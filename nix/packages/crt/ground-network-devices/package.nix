@@ -5,7 +5,7 @@ stdenvNoCC.mkDerivation {
   src = lib.fileset.toSource {
     root = ../../../../ground-station/network-devices;
     fileset = lib.fileset.unions (map (name: ../../../../ground-station/network-devices + "/${name}") [
-      "service.py" "shelly.py" "wan.py" "inspect_omada.py" "omada_snmp.py" "omada_monitor.py" "omada_poe.py" "omada_radio.py" "ecoflow_probe.py" "ecoflow_monitor.py" "starlink_probe.py" "starlink_monitor.py" "inventory.json"
+      "service.py" "shelly.py" "wan.py" "inspect_omada.py" "omada_snmp.py" "omada_monitor.py" "omada_poe.py" "omada_radio.py" "ecoflow_probe.py" "ecoflow_monitor.py" "ecoflow_ac.py" "ecoflow_ac_control.py" "starlink_probe.py" "starlink_monitor.py" "inventory.json"
     ]);
   };
   nativeBuildInputs = [ python3 makeWrapper ];
@@ -25,6 +25,10 @@ stdenvNoCC.mkDerivation {
     python -m unittest discover -s "$testRoot/tests/platform" -p test_ecoflow_probe.py
     cp ${../../../../tests/platform/test_ecoflow_monitor.py} "$testRoot/tests/platform/"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_ecoflow_monitor.py
+    cp ${../../../../tests/platform/test_ecoflow_ac.py} "$testRoot/tests/platform/"
+    cp ${../../../../tests/platform/test_ecoflow_ac_control.py} "$testRoot/tests/platform/"
+    python -m unittest discover -s "$testRoot/tests/platform" -p test_ecoflow_ac.py
+    python -m unittest discover -s "$testRoot/tests/platform" -p test_ecoflow_ac_control.py
     cp ${../../../../tests/platform/test_starlink_probe.py} "$testRoot/tests/platform/"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_starlink_probe.py
     cp ${../../../../tests/platform/test_starlink_monitor.py} "$testRoot/tests/platform/"

@@ -93,6 +93,14 @@ class NetworkTests(unittest.TestCase):
         registry.devices['plug']['connectedLoad']='Fixture lamp'
         self.assertTrue(registry.read('plug')['canSetOutput'])
 
+    def test_bridge_or_critical_plug_cannot_toggle(self):
+        registry=self.fixture()
+        for protected in ({'connectivityCritical':True},{'connectedDevice':'ground-bridge'},{'connectedDevice':'fill-bridge'}):
+            registry.devices['plug'].pop('connectivityCritical',None);registry.devices['plug'].pop('connectedDevice',None)
+            registry.devices['plug'].update(protected)
+            self.assertFalse(registry.read('plug')['canSetOutput'])
+            with self.assertRaises(ValueError):registry.set_output('plug',False)
+
     def test_busy_device_rejects_write_without_waiting_or_dispatch(self):
         registry=self.fixture();registry.locks['plug'].acquire()
         try:

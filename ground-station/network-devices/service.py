@@ -38,6 +38,7 @@ class DeviceRegistry:
             if device.get('kind') not in ('shelly','omada-switch','omada-bridge'):raise ValueError('Unsupported device kind')
             if device['kind']=='shelly' and type(device.get('enabled',False)) is not bool:raise ValueError('Invalid enabled flag')
             if device['kind']=='shelly' and type(device.get('powerControlEnabled',False)) is not bool:raise ValueError('Invalid power control flag')
+            if device['kind']=='shelly' and type(device.get('connectivityCritical',False)) is not bool:raise ValueError('Invalid connectivity-critical flag')
             self.devices[name]=device;self.locks[name]=threading.Lock()
             if device['kind']=='shelly' and device.get('enabled') is True:
                 auth=credentials.get(name,{})
@@ -52,7 +53,8 @@ class DeviceRegistry:
     def can_write(self,name):
         device=self.devices[name]
         load=device.get('connectedLoad')
-        return device['kind']=='shelly' and name in self.adapters and device.get('powerControlEnabled') is True and isinstance(load,str) and bool(load.strip())
+        protected=device.get('connectivityCritical') is True or device.get('connectedDevice') in ('ground-bridge','fill-bridge')
+        return device['kind']=='shelly' and not protected and name in self.adapters and device.get('powerControlEnabled') is True and isinstance(load,str) and bool(load.strip())
 
     def _public(self,name,status):
         device=self.devices[name]

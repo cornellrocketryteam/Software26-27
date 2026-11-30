@@ -3,12 +3,16 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
+import hmac
+import re
 from pathlib import Path
 import subprocess
 import sys
 import threading
 import time
-from ecoflow_probe import METRIC_LIMITS, FLAGS
+from ecoflow_probe import METRIC_LIMITS, FLAGS, read_credentials
+from ecoflow_ac_control import AcController,AcBusy,worker_for
+from ecoflow_ac import UnknownAcOutcome
 
 FIELDS = (*METRIC_LIMITS, *FLAGS)
 
@@ -19,12 +23,20 @@ class Monitor:
             raise ValueError('Expected 30..300 second interval')
         self.fetch, self.interval, self.clock = fetch, interval, clock
         self.lock = threading.Lock()
+        self.operation = threading.Lock()
         self.checked = None
         self.value = {'state': 'pending'}
 
     def tick(self):
+        if not self.operation.acquire(blocking=False):return
         try:
-            value = self.fetch()
+            try:value=self.fetch()
+            except Exception:value=None
+            self.record(value)
+        finally:self.operation.release()
+
+    def record(self,value):
+        try:
             if not isinstance(value, dict) or value.get('state') not in ('cloud-snapshot', 'cloud-reports-offline'):
                 raise ValueError('Invalid snapshot')
             if value['state'] == 'cloud-snapshot':
@@ -53,19 +65,40 @@ class Monitor:
                 **{key: value.get(key) if value['state'] == 'cloud-snapshot' else None for key in FIELDS}}
 
 
-def handler_for(monitor):
+def handler_for(monitor,controller=None,operator_token=None):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path != '/v1/ecoflow':
                 self.send_error(404)
                 return
-            raw = json.dumps(monitor.snapshot(), allow_nan=False).encode()
+            value=monitor.snapshot()
+            if controller:value['acControl']=controller.capabilities()
+            raw = json.dumps(value, allow_nan=False).encode()
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Cache-Control', 'no-store')
             self.send_header('Content-Length', str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+
+        def do_POST(self):
+            supplied=self.headers.get('Authorization','')
+            if controller is None or not operator_token or not hmac.compare_digest(supplied.encode(),('Bearer '+operator_token).encode()):
+                self.send_error(403);return
+            if self.path!='/v1/ac':self.send_error(404);return
+            try:
+                self.connection.settimeout(5)
+                length=int(self.headers.get('Content-Length','0'))
+                if self.headers.get_content_type()!='application/json' or not 1<=length<=4096:raise ValueError()
+                value=json.loads(self.rfile.read(length))
+                if not isinstance(value,dict) or set(value)!={'on','binding'} or type(value['on']) is not bool or not isinstance(value['binding'],str) or not re.fullmatch('[0-9a-f]{64}',value['binding']):raise ValueError()
+                result=controller.change(value['on'],value['binding']);code=200
+            except AcBusy:result={'error':'Busy; no command dispatched'};code=409
+            except UnknownAcOutcome:result={'outcome':'unknown','error':'No retry; inspect fresh state'};code=503
+            except (ValueError,OSError):result={'error':'Invalid request or AC preflight failed; no PUT dispatched'};code=400
+            raw=json.dumps(result).encode();self.send_response(code);self.send_header('Content-Type','application/json')
+            self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(raw)))
+            self.end_headers();self.wfile.write(raw)
 
         def log_message(self, *args):
             pass
@@ -79,6 +112,7 @@ def main():
     parser.add_argument('--credentials-file', required=True)
     parser.add_argument('--interval', type=int, default=30)
     parser.add_argument('--port', type=int, default=8768)
+    parser.add_argument('--ac-control-config',type=Path)
     args = parser.parse_args()
     command = [sys.executable, str(Path(__file__).with_name('ecoflow_probe.py')),
                '--region', args.region, '--serial', args.serial,
@@ -88,13 +122,18 @@ def main():
         result = subprocess.run(command, check=True, capture_output=True, timeout=20)
         return json.loads(result.stdout)
     monitor = Monitor(fetch, args.interval)
+    controller=None;token=None
+    if args.ac_control_config:
+        credentials=read_credentials(args.credentials_file);token=credentials.get('operatorToken')
+        if not isinstance(token,str) or not 24<=len(token)<=512 or not token.isascii() or not token.isprintable():parser.error('Private operator token required for AC control')
+        controller=AcController(monitor,args.region,args.serial,json.loads(args.ac_control_config.read_text()),worker_for(args.region,args.serial,args.credentials_file))
     stop = threading.Event()
     def collect():
         while not stop.is_set():
             monitor.tick()
             stop.wait(args.interval)
     threading.Thread(target=collect, name='ecoflow-cloud', daemon=True).start()
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), handler_for(monitor))
+    server = ThreadingHTTPServer(('127.0.0.1', args.port), handler_for(monitor,controller,token))
     server.daemon_threads = True
     try:
         server.serve_forever()

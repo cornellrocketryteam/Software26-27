@@ -2,9 +2,11 @@
 
 The optional RIVER 2 Pro integration starts with a manual developer-cloud probe.
 It is packaged as `crt-probe-ecoflow`. An optional isolated background collector
-and Network page card are also implemented, disabled by default. Local commanding does not depend on them. No output-control requests are
-implemented. EcoFlow powers physical electronics only, never either computer or
-network equipment.
+and Network page card are also implemented, disabled by default. Local commanding does not depend on them. Optional AC-bank controls are under development and remain disabled until account and device support are verified.
+
+Both Wi-Fi bridges must remain powered: never expose their PoE ports or any shared supply feeding them as remote power controls. This also applies to Shelly plugs and the EcoFlow AC bank. A remotely switched bank must contain only its declared electronics loads, with no bridge or other network infrastructure attached. Software protection relies on accurate physical wiring and load mappings.
+
+The four AC load labels are FillStation0–3; supported control is one shared bank, not individual sockets. USB-C is labeled SK-AM64B and powers the board itself. A maintenance power cycle of that board is acceptable, including temporary loss of telemetry and commanding, but independent USB-C switching is not verified or implemented. Do not use whole-station shutdown or the 12V/car command as a substitute.
 
 Before testing, enroll the station in an EcoFlow developer account and obtain its
 access key, secret key and serial. Confirm the account API region (US or EU).
@@ -129,3 +131,50 @@ compare each available field with the app after enrollment before relying on it.
 
 Additional source references: [RIVER 2 Pro bank keys](https://github.com/tolwi/hassio-ecoflow-cloud/blob/main/custom_components/ecoflow_cloud/devices/internal/river2_pro.py),
 [duration sensor units/filter](https://github.com/tolwi/hassio-ecoflow-cloud/blob/main/custom_components/ecoflow_cloud/sensor.py).
+
+## Conditional AC-bank controls
+
+The source now includes a fixed AC-bank command path and a separate confirmation
+on the Network page. Both monitoring and control remain disabled by default.
+No startup action changes output power. No independent socket, USB-C, 12V or
+whole-station command is exposed.
+
+Before enabling controls, verify the developer account supports this exact
+RIVER 2 Pro, the AC read-back field, and the REST command profile. The current
+candidate uses PUT `/iot-open/sign/device/quota`, module 5, `acOutCfg`, and
+`enabled` with unchanged-setting values for voltage/frequency/X-Boost. Its
+model-specific mapping comes from the community integration; compatibility with
+this account's REST API has not been verified. Do not set `capabilityVerified`
+merely because the host tests pass. If unsupported, retain monitoring only.
+
+After that verification, the optional configuration is:
+
+```nix
+groundStation.ecoflow.acControl = {
+  enable = true;
+  capabilityVerified = true;
+  connectedLoad = "FillStation0–3";
+  excludesNetworkInfrastructure = true;
+};
+```
+
+This also requires the existing monitoring configuration. Add `operatorToken`
+(a separate printable ASCII token of 24–512 characters) to the same owner-only
+runtime credentials JSON used for `accessKey` and `secretKey`. Keep it outside
+the Nix store and repository. Enter that token in the EcoFlow-specific field;
+it remains only in the open page's memory.
+
+The service checks device enrollment, online state and model before dispatch.
+It sends at most one PUT, then checks the cloud-reported bank state. A lost or
+invalid response leaves the outcome unknown and clears the browser token; it
+never automatically retries. Read-back confirms only the cloud-reported bank
+state, not actual voltage delivery or individual socket consumption.
+
+Host validation covers command construction/signing, preflight rejection,
+binding/token checks, unsupported routes, concurrency and unknown outcomes.
+Mocked browser validation covers labels, cancellation, the fixed AC route,
+unknown-outcome locking and mobile layout. Actual developer enrollment, REST
+compatibility, power switching and watt readings remain untested on hardware.
+USB-C monitoring uses the optional `pd.typec1Watts` field; absent data is shown
+as unavailable. USB-C maintenance power cycling remains a future capability
+pending an independently supported command and remote recovery check.
