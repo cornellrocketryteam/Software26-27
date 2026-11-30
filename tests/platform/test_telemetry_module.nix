@@ -61,6 +61,9 @@ let
   ordering = lib.toposort (a: b:
     builtins.elem a (unit b).after || builtins.elem b (unit a).before) unitNames;
   checks = {
+    boundedArchiveRetries = lib.all (name:
+      lib.hasInfix "copy --retry-times 3 --retry-delay 5s" enabled.system.build.groundTelemetryImages.${name}.buildCommand
+    ) names;
     nonblockingTelemetryTarget = enabled.systemd.targets ? ground-telemetry
       && enabled.systemd.targets.ground-telemetry.unitConfig.DefaultDependencies == false
       && builtins.elem "multi-user.target" enabled.systemd.targets.ground-telemetry.wantedBy

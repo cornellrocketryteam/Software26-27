@@ -279,3 +279,21 @@ If anything fails, stop dependent actions and keep that exact candidate:
 
 Never label a source-only bundle, successful host fixture or earlier generation's
 acceptance as proof that this entire new candidate is physically working.
+
+## Build preparation fixes: source integrity and downloads
+
+The TI firmware fetch keeps release 11.02.07 pinned to immutable commit
+`b5f45f14e23b927f3ab1f4e00c58eacb47b01d31` in TI's official GitHub mirror.
+Its sparse checkout retains `ti-sysfw`, `ti-dm`, `ti-connectivity` and Git's root
+files. These cover the current bootloader and optional Wi-Fi consumers without
+unrelated Radeon filename pairs that collide on a case-insensitive Mac Nix volume.
+All 378 retained Git blobs/modes were checked against the official commit tree
+before setting the sparse NAR hash. Do not accept the corrupted full-tree hash
+as a workaround or change the release version to make the fetch pass.
+
+Pinned telemetry archive downloads use three bounded Skopeo retries with a
+five-second delay. Linux/amd64 selection, registry digests, archive hashes and
+TLS verification are retained. The same fetch helper can prefetch those exact
+archives natively on an online Mac, avoiding VM network-path timeouts before
+building/copying the PC closure. Runtime image pulls remain disabled; these are
+build-time downloads, not a field/WAN dependency.

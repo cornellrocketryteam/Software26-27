@@ -23,13 +23,8 @@ let
   };
   executable = "${helper}/bin/ground-telemetry";
   assets = "${helper}/share/ground-telemetry";
-  archives = lib.genAttrs names (name: let pin = cfg.imagePins.${name}; in pkgs.dockerTools.pullImage {
-    inherit (pin) imageName imageDigest sha256;
-    os = "linux";
-    arch = "amd64";
-    finalImageName = "crt-ground-${name}";
-    finalImageTag = "sha256-${lib.removePrefix "sha256:" pin.imageDigest}";
-  });
+  pullArchive = pkgs.callPackage ../../packages/crt/ground-telemetry/image-archive.nix { };
+  archives = lib.genAttrs names (name: pullArchive name cfg.imagePins.${name});
   container = name: {
     # The background target requests startup; do not order boot behind retries.
     autoStart = false;
