@@ -32,7 +32,7 @@ class GrafanaProfiles(base.SourceIngestionDatabase):
         old={p['id']:p for p in json.loads((base.GS/'grafana.json').read_text())['panels']}
         for id,panel in self.panels.items():self.assertEqual(panel['gridPos'],old[id]['gridPos'])
         self.assertIn('/cameras/',self.panels[1]['options']['content'])
-        self.assertEqual(self.panels[35]['title'],'Load Cell 2 (uncalibrated)')
+        self.assertEqual(self.panels[35]['title'],'Load Cell 2 (recovered calibration; units unconfirmed)')
         self.assertNotIn('masslb',json.dumps(self.panels[3]))
         self.assertNotIn('fahrenheit',json.dumps(self.panels[35]))
         self.assertNotIn('flight_mode',self.query(5))
@@ -50,13 +50,13 @@ class GrafanaProfiles(base.SourceIngestionDatabase):
         self.sql(self.frame(seq=9,load_cell=99))
         self.sql(self.frame(seq=2,load_cell=22,arrival='2026-11-24 UTC',load_cell_2_raw=222))
         self.assertEqual(self.sql(self.query(3)),'99')
-        self.assertEqual(self.sql(self.query(35)),'123|0.25')
+        self.assertEqual(self.sql(self.query(35)),'123|0.25|284.06185')
         self.sql(self.frame(seq=10,load_cell_2_valid='false',load_cell_2_raw=0,load_cell_2_voltage=0))
-        self.assertEqual(self.sql(self.query(35)),'|')
+        self.assertEqual(self.sql(self.query(35)),'||')
         self.assertEqual(self.panels[35]['options']['reduceOptions']['calcs'],['last'])
     def test_valid_zero_lc2_is_not_replaced_by_unavailable(self):
         self.sql(self.frame(load_cell_2_raw=0,load_cell_2_voltage=0))
-        self.assertEqual(self.sql(self.query(35)),'0|0')
+        self.assertEqual(self.sql(self.query(35)),'0|0|75.37882')
 
     def test_all_queries_execute_as_reader_and_invalid_pressure_is_null(self):
         self.sql(self.frame(valid_readings_mask=7))

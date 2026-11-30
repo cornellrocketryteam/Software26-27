@@ -29,6 +29,7 @@ assert !(lib.all (item: item.assertion) invalid.assertions);
 assert !(builtins.elem 8767 enabled.networking.firewall.allowedTCPPorts);
 assert enabled.services.nginx.virtualHosts.ground-station.locations."/network-api/".proxyPass == "http://127.0.0.1:8767/";
 assert builtins.pathExists enabled.groundStation.networkDevices.inventoryFile;
+assert lib.any (p: (p.pname or "") == "ground-network-devices") enabled.environment.systemPackages;
 {
   disabledByDefault = true;
   privateCredentials = true;

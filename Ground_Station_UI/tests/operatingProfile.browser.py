@@ -43,7 +43,7 @@ with sync_playwright() as p:
    if profile=='hybrid-test':
     expect(page.get_by_text('Flight Software Key:',exact=True)).to_be_hidden()
     expect(page.get_by_text('General Purpose Commands:',exact=True)).to_be_hidden()
-    expect(page.get_by_text('LC2: 202 raw · 0.25 V (uncalibrated)',exact=True)).to_be_visible()
+    expect(page.get_by_text('LC2: 202 raw · 0.25 V · 418.094 scaled (units unconfirmed)',exact=True)).to_be_visible()
     page.get_by_role('button',name='Button Interaction State: DISABLED').click()
     for label,action in [('Solenoid Valve 2','OPEN'),('Solenoid Valve 2','CLOSE'),('MAV','OPEN'),('MAV','CLOSE')]:
      card=page.locator('div').filter(has=page.get_by_text(label,exact=True)).filter(has=page.get_by_role('button',name=action,exact=True)).last

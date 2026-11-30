@@ -19,8 +19,8 @@ class EcoflowAcTests(unittest.TestCase):
   request=ac_request('us',{'accessKey':'access','secretKey':'secret'},'ABC',False,123,456)
   import json,hmac,hashlib
   body=json.loads(request.data)
-  self.assertEqual(request.get_method(),'PUT');self.assertEqual(body,{'sn':'ABC','moduleType':5,'operateType':'acOutCfg','params':{'enabled':0,'out_voltage':-1,'out_freq':255,'xboost':255}})
-  payload='moduleType=5&operateType=acOutCfg&params.enabled=0&params.out_freq=255&params.out_voltage=-1&params.xboost=255&sn=ABC&accessKey=access&nonce=123&timestamp=456'
+  self.assertEqual(request.get_method(),'PUT');self.assertEqual(body,{'sn':'ABC','id':123,'version':'1.0','moduleType':5,'operateType':'acOutCfg','params':{'enabled':0,'out_voltage':-1,'out_freq':255,'xboost':255}})
+  payload='id=123&moduleType=5&operateType=acOutCfg&params.enabled=0&params.out_freq=255&params.out_voltage=-1&params.xboost=255&sn=ABC&version=1.0&accessKey=access&nonce=123&timestamp=456'
   self.assertEqual(request.get_header('Sign'),hmac.new(b'secret',payload.encode(),hashlib.sha256).hexdigest())
  def test_preflight_set_once_and_readback(self):
   self.fixture();result=execute_ac('us',{},'ABC',False,fetch=self.fetch,put=self.put)

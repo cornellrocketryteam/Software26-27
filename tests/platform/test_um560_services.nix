@@ -11,6 +11,8 @@ let
     ] ++ lib.optional (builtins.pathExists profile) profile;
   }).config;
   checks = {
+    sourceHandoffTools = lib.any (p: lib.getName p == "git") config.environment.systemPackages
+      && lib.any (p: lib.getName p == "python3") config.environment.systemPackages;
     profileExists = builtins.pathExists profile;
     hardwareUnchanged = config.groundStation.hardwareConfigured
       && config.fileSystems."/".device == "/dev/disk/by-label/CRT-GS-ROOT"

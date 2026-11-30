@@ -61,6 +61,16 @@ class OfflineAudit(unittest.TestCase):
     def test_output_limit_is_enforced_while_child_runs(self):
         with self.assertRaisesRegex(PlatformError,'output limit'):
             audit.bounded_run([sys.executable,'-c',"import sys,time;sys.stdout.write('x'*4096);sys.stdout.flush();time.sleep(30)"],timeout=3,output_limit=128)
+    def test_large_system_metadata_is_bounded_but_not_limited_to_small_recipe_size(self):
+        # Real recursive NixOS metadata includes large environment/script values.
+        code="import json; print(json.dumps({"+repr(DRV)+":{'inputSrcs':[], 'inputDrvs':{},'outputs':{'out':{'path':"+repr(FETCH)+"}},'env':{'fixture':'x'*(17*1024*1024)}}}))"
+        def run(args,**kwargs):
+            return audit.bounded_run([sys.executable,'-c',code],**kwargs) if 'show' in args else ''
+        with patch.object(audit,'run',side_effect=run),patch.object(audit.os.path,'lexists',return_value=True):
+            value=audit.execute(DRV)
+        self.assertEqual(value['assessment'],'static_inputs_present')
+        self.assertFalse(value['offlineBuildValidated'])
+
     def test_expired_filesystem_phase_fails_instead_of_missing_report(self):
         with patch.object(audit,'run',return_value=json.dumps(graph())),patch.object(audit.time,'monotonic',side_effect=[0,999]):
             with self.assertRaisesRegex(PlatformError,'budget'):audit.execute(DRV,1)

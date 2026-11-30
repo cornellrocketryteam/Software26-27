@@ -101,36 +101,33 @@ Protocol and field references (community implementation, not a vendor support gu
 The [official developer portal](https://developer.ecoflow.com/us/document/introduction)
 requires JavaScript; its model/account support must be checked during enrollment.
 
-## Optional output-bank readings and time estimate
+## Documented RIVER 2 Pro readings
 
-The existing quota GET now also filters these optional fields from the community
-RIVER 2 Pro mapping; it sends no additional cloud request or write:
+The operator supplied the complete model page from the official developer portal.
+Use its HTTP quota names rather than the earlier community-only aggregate keys:
 
-| Card/API field | Quota key | Interpretation |
+| Reading | Quota key | Interpretation |
 | --- | --- | --- |
-| AC output watts | `inv.outputWatts` | Reported AC-bank output, not individual sockets |
-| 12V DC output watts | `pd.carWatts` | Reported car/12V output; excludes USB |
-| AC reported enabled | `mppt.cfgAcEnabled` | Explicit boolean or integer 0/1 only |
-| 12V DC reported enabled | `pd.carState` | Explicit boolean or integer 0/1 only |
-| Device time estimate, minutes | `pd.remainTime` | Device estimate; not guaranteed discharge runtime |
+| Battery percent | `pd.soc` | 0–100, including valid zero |
+| AC input watts | `inv.inputWatts` | Separate AC charging input |
+| DC input watts | `mppt.inWatts` | Separate DC charging input |
+| USB-C input watts | `pd.typecChaWatts` | Separate USB-C charging input |
+| Total input watts | Sum of all three above | Unavailable if any input is missing/invalid |
+| Total output watts | `pd.wattsOutSum` | Reported aggregate |
+| AC output watts | `inv.outputWatts` | Shared AC bank, not individual sockets |
+| 12V DC output watts | `pd.carWatts` | Car/12V output, excludes USB |
+| USB-C output watts | `pd.typec1Watts` | Generic USB-C output |
+| AC enabled | `mppt.cfgAcEnabled` | Explicit boolean or 0/1 |
+| 12V DC enabled | `pd.carState` | Explicit boolean or 0/1 |
 
-Missing, malformed and unsupported values stay unknown. Numeric time values
-outside 0–5000 minutes are rejected as unknown instead of transformed to zero;
-that conservative bound follows the community duration implementation, not an
-official hardware guarantee. Reported zero is preserved and must not be read as
-proof of an empty battery. Enabled/off state is not inferred from watts and does
-not prove power delivery. Estimate charge/discharge semantics and zero/sentinel
-behavior still need comparison with the actual device/app.
-
-The collector and Network card clear all bank readings/flags and time estimates
-on offline, failed or stale reads. An older collector that omits these fields
-continues to show the existing aggregate readings while the optional fields show
-unknown. Disabled mode returns nulls and starts no service or cloud traffic.
-No controls are implemented. Actual account/model support remains unverified;
-compare each available field with the app after enrollment before relying on it.
-
-Additional source references: [RIVER 2 Pro bank keys](https://github.com/tolwi/hassio-ecoflow-cloud/blob/main/custom_components/ecoflow_cloud/devices/internal/river2_pro.py),
-[duration sensor units/filter](https://github.com/tolwi/hassio-ecoflow-cloud/blob/main/custom_components/ecoflow_cloud/sensor.py).
+Missing/invalid values stay unknown; no output state is inferred from watts.
+The supplied page lists `bms_bmsStatus.remainTime` (charge) and
+`bms_emsStatus.dsgRemainTime` (discharge) without specifying units/sentinels.
+The candidate therefore does not display minutes or convert those values. The
+legacy `remainingMinutes` response field remains null for compatibility.
+`pd.remainTime`, `pd.wattsInSum` and `bms_bmsStatus.soc` are no longer used.
+All readings clear on stale/offline/failed reads. No credential/account identifier
+is exposed to the browser. The existing HTTPS polling path is retained.
 
 ## Conditional AC-bank controls
 
@@ -142,9 +139,12 @@ whole-station command is exposed.
 Before enabling controls, verify the developer account supports this exact
 RIVER 2 Pro, the AC read-back field, and the REST command profile. The current
 candidate uses PUT `/iot-open/sign/device/quota`, module 5, `acOutCfg`, and
-`enabled` with unchanged-setting values for voltage/frequency/X-Boost. Its
-model-specific mapping comes from the community integration; compatibility with
-this account's REST API has not been verified. Do not set `capabilityVerified`
+`enabled`, `id` and `version`. The supplied model page confirms HTTP PUT,
+module 5 and `acOutCfg`, but **does not document** the candidate's preserve-setting
+sentinels (`out_voltage=-1`, `out_freq=255`, `xboost=255`). Those values still come
+from the community implementation. Do not enable writes until their behavior or
+a documented enabled-only command is verified. Do not copy example voltage or
+frequency settings into a power-only action. Account/firmware execution is untested. Do not set `capabilityVerified`
 merely because the host tests pass. If unsupported, retain monitoring only.
 
 After that verification, the optional configuration is:

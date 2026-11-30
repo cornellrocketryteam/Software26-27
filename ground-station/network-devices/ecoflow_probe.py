@@ -15,7 +15,8 @@ import urllib.request
 HOSTS = {'us': 'api.ecoflow.com', 'eu': 'api-e.ecoflow.com'}
 LIMIT = 1024 * 1024
 METRIC_LIMITS = {'batteryPercent':100,'inputWatts':10000,'outputWatts':10000,
-                 'acOutputWatts':10000,'dc12vOutputWatts':10000,'remainingMinutes':5000,'usbCOutputWatts':10000}
+                 'acOutputWatts':10000,'dc12vOutputWatts':10000,'remainingMinutes':5000,'usbCOutputWatts':10000,
+                 'acInputWatts':10000,'dcInputWatts':10000,'usbCInputWatts':10000}
 FLAGS = ('acOutputEnabled','dc12vOutputEnabled')
 
 
@@ -80,16 +81,23 @@ def metrics(data):
         raise ProbeError('Invalid quota response')
     result = {}
     for name, key, maximum in (
-        ('batteryPercent', 'bms_bmsStatus.soc', 100),
-        ('inputWatts', 'pd.wattsInSum', 10000),
+        ('batteryPercent', 'pd.soc', 100),
+        ('acInputWatts', 'inv.inputWatts', 10000),
+        ('dcInputWatts', 'mppt.inWatts', 10000),
+        ('usbCInputWatts', 'pd.typecChaWatts', 10000),
         ('outputWatts', 'pd.wattsOutSum', 10000),
         ('acOutputWatts', 'inv.outputWatts', 10000),
         ('dc12vOutputWatts', 'pd.carWatts', 10000),
-        ('remainingMinutes', 'pd.remainTime', 5000),
         ('usbCOutputWatts', 'pd.typec1Watts', 10000),
     ):
         value = data.get(key)
         result[name] = value if type(value) in (int, float) and math.isfinite(value) and 0 <= value <= maximum else None
+    inputs=[result[name] for name in ('acInputWatts','dcInputWatts','usbCInputWatts')]
+    total=sum(inputs) if all(value is not None for value in inputs) else None
+    result['inputWatts']=total if total is not None and total<=10000 else None
+    # The supplied RIVER documentation defines charge/discharge time fields
+    # without units or sentinel semantics. Preserve the old API key as unknown.
+    result['remainingMinutes']=None
     for name,key in (('acOutputEnabled','mppt.cfgAcEnabled'),('dc12vOutputEnabled','pd.carState')):
         value=data.get(key)
         result[name]=bool(value) if type(value) in (int,bool) and value in (0,1) else None

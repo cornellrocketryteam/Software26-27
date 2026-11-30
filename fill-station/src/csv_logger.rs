@@ -27,7 +27,7 @@ const EXTRA_HEADER: &str = "CSV_Schema_Version,Operating_Profile,FSW_Enabled,PT1
 const DIAGNOSTIC_HEADER: &str = "IG1_Output_Active,IG1_Continuity,IG1_Output_Valid,IG1_Continuity_Valid,IG2_Output_Active,IG2_Continuity,IG2_Output_Valid,IG2_Continuity_Valid,QD_Release_Energized,QD_Continuity,QD_Output_Valid,QD_Continuity_Valid";
 fn csv_header() -> String {
     format!(
-        "{},{},{}\n",
+        "{},{},{},LC2_Scaled\n",
         LEGACY_HEADER.trim_end(),
         EXTRA_HEADER,
         DIAGNOSTIC_HEADER
@@ -144,7 +144,7 @@ fn render_row(
         RoutingMode::Hybrid => "hybrid",
         RoutingMode::HybridTest => "hybrid-test",
     };
-    values.extend(["3".into(), name.into(), hw.mode.fsw_enabled().to_string()]);
+    values.extend(["4".into(), name.into(), hw.mode.fsw_enabled().to_string()]);
     for i in 0..4 {
         let value = if i < 2 || hw.mode == RoutingMode::HybridTest {
             routed.pressures[i]
@@ -212,6 +212,7 @@ fn render_row(
             diagnostic.continuity.is_some().to_string(),
         ]);
     }
+    values.push(csv_value(routed.load_cell_2.map(|value| value.scaled())));
     values.join(",") + "\n"
 }
 
@@ -508,7 +509,7 @@ mod profile_csv_tests {
             .collect()
     }
     #[test]
-    fn test_stand_uses_local_channels_and_raw_uncalibrated_lc2() {
+    fn test_stand_uses_local_channels_and_recovered_lc2() {
         let f = fields(RoutingMode::HybridTest);
         assert_eq!(f["PT3_PSI"], "1002");
         assert_eq!(f["PT4_PSI"], "1003");
@@ -516,6 +517,7 @@ mod profile_csv_tests {
         assert_eq!(f["ADC2_2_Scaled"], "");
         assert_eq!(f["LC2_Voltage"], "2.2");
         assert_eq!(f["LC2_Valid"], "true");
+        assert!((f["LC2_Scaled"].parse::<f64>().unwrap() - (202.0*1.69661+75.37882)).abs()<0.001);
         assert_eq!(f["FSW_Enabled"], "false");
         assert_eq!(f["FSW_PT3"], "N/A");
         assert_eq!(f["SV2_Profile_Open"], "true");
@@ -525,7 +527,7 @@ mod profile_csv_tests {
     #[test]
     fn diagnostic_columns_keep_known_false_distinct_from_missing() {
         let f = fields(RoutingMode::HybridTest);
-        assert_eq!(f["CSV_Schema_Version"], "3");
+        assert_eq!(f["CSV_Schema_Version"], "4");
         assert_eq!(f["IG1_Output_Active"], "false");
         assert_eq!(f["IG1_Output_Valid"], "true");
         assert_eq!(f["IG2_Output_Active"], "");

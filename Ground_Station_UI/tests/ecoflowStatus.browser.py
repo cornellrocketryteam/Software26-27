@@ -37,7 +37,7 @@ with sync_playwright() as p:
         expect(panel.get_by_text('Total input: 0.0 W', exact=True)).to_be_visible()
         expect(panel.get_by_text('AC output: 0.0 W · Reported disabled',exact=True)).to_be_visible()
         expect(panel.get_by_text('12V DC output: 12.0 W · Reported enabled',exact=True)).to_be_visible()
-        expect(panel.get_by_text('Device time estimate: 90.0 min',exact=True)).to_be_visible()
+        expect(panel.get_by_text('Runtime estimate unavailable until API units are verified;',exact=False)).to_be_visible()
         expect(panel.get_by_role('button',name='Turn AC bank on',exact=True)).to_be_disabled()
         expect(panel.get_by_role('button',name='Turn AC bank off',exact=True)).to_be_disabled()
         page.get_by_label('Operator token (this page only)').fill('fixture-operator-token-at-least-24')

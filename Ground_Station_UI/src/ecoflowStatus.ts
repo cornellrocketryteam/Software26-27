@@ -6,6 +6,7 @@ export type EcoflowStatus = {
   acOutputWatts:number|null;dc12vOutputWatts:number|null;remainingMinutes:number|null;
   acOutputEnabled:boolean|null;dc12vOutputEnabled:boolean|null;
   usbCOutputWatts:number|null;acControl:AcCapability|null;
+  acInputWatts:number|null;dcInputWatts:number|null;usbCInputWatts:number|null;
 };
 export function parseEcoflowStatus(raw: unknown): EcoflowStatus {
   if (!raw || typeof raw !== 'object') throw new Error('Invalid EcoFlow status');
@@ -24,8 +25,9 @@ export function parseEcoflowStatus(raw: unknown): EcoflowStatus {
   const acOutputWatts=optionalMetric('acOutputWatts',10000),dc12vOutputWatts=optionalMetric('dc12vOutputWatts',10000),remainingMinutes=optionalMetric('remainingMinutes',5000);
   const acOutputEnabled=flag('acOutputEnabled'),dc12vOutputEnabled=flag('dc12vOutputEnabled');
   const usbCOutputWatts=optionalMetric('usbCOutputWatts',10000);
+  const acInputWatts=optionalMetric('acInputWatts',10000),dcInputWatts=optionalMetric('dcInputWatts',10000),usbCInputWatts=optionalMetric('usbCInputWatts',10000);
   const acControl=parseAcCapability(v.acControl);
-  if (v.state !== 'cloud-snapshot' && [batteryPercent,inputWatts,outputWatts,acOutputWatts,dc12vOutputWatts,remainingMinutes,acOutputEnabled,dc12vOutputEnabled,usbCOutputWatts].some(x => x !== null)) throw new Error('Inactive EcoFlow readings');
+  if (v.state !== 'cloud-snapshot' && [batteryPercent,inputWatts,outputWatts,acOutputWatts,dc12vOutputWatts,remainingMinutes,acOutputEnabled,dc12vOutputEnabled,usbCOutputWatts,acInputWatts,dcInputWatts,usbCInputWatts].some(x => x !== null)) throw new Error('Inactive EcoFlow readings');
   if (v.state === 'cloud-snapshot' && ageSeconds === null) throw new Error('Missing cloud age');
-  return {enabled: v.enabled, state: v.state as EcoflowStatus['state'], ageSeconds, batteryPercent, inputWatts, outputWatts,acOutputWatts,dc12vOutputWatts,remainingMinutes,acOutputEnabled,dc12vOutputEnabled,usbCOutputWatts,acControl};
+  return {enabled: v.enabled, state: v.state as EcoflowStatus['state'], ageSeconds, batteryPercent, inputWatts, outputWatts,acOutputWatts,dc12vOutputWatts,remainingMinutes,acOutputEnabled,dc12vOutputEnabled,usbCOutputWatts,acControl,acInputWatts,dcInputWatts,usbCInputWatts};
 }

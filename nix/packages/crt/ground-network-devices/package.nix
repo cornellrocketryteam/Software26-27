@@ -18,31 +18,31 @@ stdenvNoCC.mkDerivation {
     testRoot="$TMPDIR/network-device-tests"
     mkdir -p "$testRoot/ground-station/network-devices" "$testRoot/tests/platform"
     cp *.py inventory.json "$testRoot/ground-station/network-devices/"
-    cp ${../../../../tests/platform/test_network_devices.py} "$testRoot/tests/platform/"
-    cp ${../../../../tests/platform/test_shelly.py} "$testRoot/tests/platform/"
-    cp ${../../../../tests/platform/test_wan_monitor.py} "$testRoot/tests/platform/"
-    cp ${../../../../tests/platform/test_ecoflow_probe.py} "$testRoot/tests/platform/"
+    cp ${../../../../tests/platform/test_network_devices.py} "$testRoot/tests/platform/test_network_devices.py"
+    cp ${../../../../tests/platform/test_shelly.py} "$testRoot/tests/platform/test_shelly.py"
+    cp ${../../../../tests/platform/test_wan_monitor.py} "$testRoot/tests/platform/test_wan_monitor.py"
+    cp ${../../../../tests/platform/test_ecoflow_probe.py} "$testRoot/tests/platform/test_ecoflow_probe.py"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_ecoflow_probe.py
-    cp ${../../../../tests/platform/test_ecoflow_monitor.py} "$testRoot/tests/platform/"
+    cp ${../../../../tests/platform/test_ecoflow_monitor.py} "$testRoot/tests/platform/test_ecoflow_monitor.py"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_ecoflow_monitor.py
-    cp ${../../../../tests/platform/test_ecoflow_ac.py} "$testRoot/tests/platform/"
-    cp ${../../../../tests/platform/test_ecoflow_ac_control.py} "$testRoot/tests/platform/"
+    cp ${../../../../tests/platform/test_ecoflow_ac.py} "$testRoot/tests/platform/test_ecoflow_ac.py"
+    cp ${../../../../tests/platform/test_ecoflow_ac_control.py} "$testRoot/tests/platform/test_ecoflow_ac_control.py"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_ecoflow_ac.py
     python -m unittest discover -s "$testRoot/tests/platform" -p test_ecoflow_ac_control.py
-    cp ${../../../../tests/platform/test_starlink_probe.py} "$testRoot/tests/platform/"
+    cp ${../../../../tests/platform/test_starlink_probe.py} "$testRoot/tests/platform/test_starlink_probe.py"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_starlink_probe.py
-    cp ${../../../../tests/platform/test_starlink_monitor.py} "$testRoot/tests/platform/"
+    cp ${../../../../tests/platform/test_starlink_monitor.py} "$testRoot/tests/platform/test_starlink_monitor.py"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_starlink_monitor.py
-    cp ${../../../../tests/platform/test_omada_snmp.py} "$testRoot/tests/platform/"
+    cp ${../../../../tests/platform/test_omada_snmp.py} "$testRoot/tests/platform/test_omada_snmp.py"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_omada_snmp.py
-    cp ${../../../../tests/platform/test_omada_monitor.py} "$testRoot/tests/platform/"
-    cp ${../../../../tests/platform/test_omada_poe.py} "$testRoot/tests/platform/"
-    cp ${../../../../tests/platform/test_omada_radio.py} "$testRoot/tests/platform/"
+    cp ${../../../../tests/platform/test_omada_monitor.py} "$testRoot/tests/platform/test_omada_monitor.py"
+    cp ${../../../../tests/platform/test_omada_poe.py} "$testRoot/tests/platform/test_omada_poe.py"
+    cp ${../../../../tests/platform/test_omada_radio.py} "$testRoot/tests/platform/test_omada_radio.py"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_omada_poe.py
     python -m unittest discover -s "$testRoot/tests/platform" -p test_omada_radio.py
     python -m unittest discover -s "$testRoot/tests/platform" -p test_omada_monitor.py
     python -m unittest discover -s "$testRoot/tests/platform" -p test_wan_monitor.py
-    cp ${../../../../tests/platform/test_omada_inspection.py} "$testRoot/tests/platform/"
+    cp ${../../../../tests/platform/test_omada_inspection.py} "$testRoot/tests/platform/test_omada_inspection.py"
     python -m unittest discover -s "$testRoot/tests/platform" -p test_omada_inspection.py
     python -m unittest discover -s "$testRoot/tests/platform" -p test_network_devices.py
     python -m unittest discover -s "$testRoot/tests/platform" -p test_shelly.py

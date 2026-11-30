@@ -48,10 +48,10 @@ maintenance window to resume. Restart affects commanding connections; never do
 this during active operation just to free log space. Resizing/reformatting DATA
 is not part of routine FIT deployment.
 
-## Compatibility and schema 3
+## Compatibility and schema 4
 
 The complete legacy and schema-2 headers stay at the beginning in the same order.
-Output diagnostic fields are appended, with `CSV_Schema_Version=3`. Read columns by header name and allow
+Output diagnostic fields are retained and `LC2_Scaled` is added, with `CSV_Schema_Version=4`. LC2 uses the [recovered calibration](LC2_CALIBRATION.md), with units unconfirmed. Read columns by header name and allow
 additional columns; consumers requiring an exact old column count need updating.
 Old files remain readable with their old headers and have no fabricated new data.
 

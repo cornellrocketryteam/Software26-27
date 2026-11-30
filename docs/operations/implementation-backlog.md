@@ -27,13 +27,13 @@ management page; do not export passwords, cookies or raw authentication captures
 IPs: switches `.100`, `.107`, `.108`; bridges `.101`, `.109`, all on
 `192.168.1.0/24`. See [network reference](ground-station-network.md).
 
-Only `.107` ports 1–3 are the planned camera-control targets after verification.
+Only `.107` ports 1–3 are camera-control targets after verification. Board
+power has the separate confirmed-splitter exception below.
 Bridge ports `.100:1` and `.107:4` remain connectivity-critical. Port 5 uplinks
 are non-PoE. The operator confirms a compatible PoE splitter powers SK-AM64B
-from `.108:1`; this is the planned board maintenance power-cycle path. Extend
-the current camera-only allowlist/API policy for that exact board port, with
-explicit confirmation and recovery checks, after switch/PSE commissioning.
-The existing implementation still refuses board-port writes.
+from `.108:1`; this is the board maintenance power-cycle path, with explicit
+confirmation and recovery checks after switch/PSE commissioning.
+The candidate now supports separate confirmed Off/On actions for that exact splitter port; actual switch/PSE commissioning is still required.
 If a supported interface is absent, keep inventory-only rather than inventing
 endpoints or treating link disable as power off.
 
@@ -61,8 +61,8 @@ meanings or enable automated fill.
 
 Needed evidence: actual Liquid devices/connectors, local versus FSW ownership,
 pressure ranges and channel/calibration details. Keep the existing Liquid path
-until those facts are supplied. LC2 calibration is separately pending; existing
-raw/voltage display is intentional and should not be replaced with guessed units.
+until those facts are supplied. LC2's recovered raw-count calibration is now operator-confirmed and implemented;
+engineering units and physical reference-load validation remain outstanding.
 
 ## 4. Final cleanup and any scheduled retention policy
 

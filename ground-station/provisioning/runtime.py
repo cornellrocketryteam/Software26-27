@@ -289,10 +289,11 @@ def operating_dashboard(original, operating_profile):
     panels[3]["fieldConfig"] = {"defaults": copy.deepcopy(neutral), "overrides": []}
     panels[3]["options"]["showThresholdMarkers"] = False
     if operating_profile == 2:
-        panels[35]["title"] = "Load Cell 2 (uncalibrated)"
+        panels[35]["title"] = "Load Cell 2 (recovered calibration; units unconfirmed)"
         panels[35]["targets"][0]["rawSql"] = (
             'SELECT CASE WHEN load_cell_2_valid THEN load_cell_2_raw END AS "LC2 Raw", '
-            'CASE WHEN load_cell_2_valid THEN load_cell_2_voltage END AS "LC2 Voltage" '
+            'CASE WHEN load_cell_2_valid THEN load_cell_2_voltage END AS "LC2 Voltage", '
+            'CASE WHEN load_cell_2_valid THEN load_cell_2_raw * 1.69661 + 75.37882 END AS "LC2 Scaled" '
             'FROM telemetry_data WHERE unit_id = 0 ORDER BY time DESC LIMIT 1;')
         panels[35]["fieldConfig"] = {"defaults": copy.deepcopy(neutral), "overrides": [
             {"matcher": {"id": "byName", "options": "LC2 Raw"},
@@ -358,7 +359,7 @@ def operating_dashboard(original, operating_profile):
         panels[index]["options"]["reduceOptions"]["calcs"]=["last"]
     configure_fill_session(dashboard, operating_profile=operating_profile)
     panels[3]["description"] += " LC1 uses existing coefficients; engineering unit is unconfirmed."
-    panels[35]["description"] += (" LC2 is raw/voltage only, not calibrated force." if operating_profile == 2 else " Unknown FSW receive age is unavailable, not zero; age alone is not a freshness guarantee.")
+    panels[35]["description"] += (" LC2 scaled = raw * 1.69661 + 75.37882, recovered from Software25-26 e6689bc4 and operator-confirmed for this amplifier. Units remain unconfirmed; raw and voltage are retained." if operating_profile == 2 else " Unknown FSW receive age is unavailable, not zero; age alone is not a freshness guarantee.")
     panels[5]["description"] += " Driver output intent and electrical continuity are separate and do not prove ignition or mechanical QD release; old records without v3 validity stay unavailable."
     dashboard["links"] = [{"title": "Standard FillOps", "type": "link", "url": "/grafana/d/adrc2lg/fillops", "targetBlank": False}]
     return dashboard

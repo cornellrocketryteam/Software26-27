@@ -5,7 +5,7 @@ mode. This implementation does not install a controller, adopt devices or use a
 controller API. It extends the existing SNMP adapter/API/Network page with:
 
 - Standard POWER-ETHERNET-MIB administrative and detection reads.
-- Explicit camera-only PoE SET, confirmation, fresh preflight and read-back.
+- Explicit camera and board-splitter PoE SET, confirmation, fresh preflight and read-back.
 - Mapping-bound UI/API requests, protected bridge/uplink ports and unknown outcomes.
 - Read-only bridge radio profiles with explicit vendor OIDs, units and enumeration.
 
@@ -89,10 +89,19 @@ write, in both registry and adapter checks:
 | fill-poe-1 / 192.168.1.107 | 1 | fillcam0 |
 | fill-poe-1 / 192.168.1.107 | 2 | fillcam1 |
 | fill-poe-1 / 192.168.1.107 | 3 | fillcam2 |
+| fill-poe-2 / 192.168.1.108 | 1 | fill-station through confirmed compatible PoE splitter |
 
-Ground bridge `.100:1`, client bridge `.107:4`, uplinks, all other switches and
-the board's port cannot be controlled through this action, even if a power flag
-is accidentally set. This protection depends on truthful commissioned physical-
+Ground bridge `.100:1`, client bridge `.107:4`, uplinks and every other port
+cannot be controlled through this action, even if a power flag is accidentally set.
+Board port `.108:1` additionally requires `connectedDevice:"fill-station"`,
+`connectivityCritical:true`, `poeSplitterCompatible:true`, `powerCyclePlanned:true`
+and explicit `powerControlEnabled:true`, plus the verified PSE profile and write
+credentials. The shipped flag remains false. Off and On are separate confirmed
+operations; there is no timer, toggle or automatic retry. Off stops the board's
+telemetry/commanding and can interrupt recording. Stop the physical test and export important recordings first; buffered rows may be lost.
+The switch and both bridges stay powered, allowing On even while the board is
+off; board SSH/ping is deliberately not a prerequisite for On. Read-back proves
+only the switch's administrative state; confirm the board boots and reconnects. This protection depends on truthful commissioned physical-
 to-PSE mappings; software cannot detect a mislabeled physical cable or incorrect
 PSE index. Never copy example indexes as if they were verified.
 
@@ -127,11 +136,12 @@ before normal test activation. It validates only; it does not query or SET devic
 See [SNMP enablement](omada-snmp-monitoring.md) for the existing inventory/runtime
 file options and LAN egress restrictions.
 
-## 4. Camera command behavior
+## 4. Explicit load command behavior
 
 The Network page shows administrative and detection readings and explicit on/off
-buttons for eligible camera mappings. Every click requires confirmation naming
-the camera, address and physical port. It rechecks freshness, mapping digest and
+buttons for eligible camera/board mappings. Every click requires confirmation naming
+the load, address and physical port. Board confirmation explicitly names lost
+telemetry/commanding and the separate On step. It rechecks freshness, mapping digest and
 load before dispatch. The protected columns/wiring remain read-only.
 
 The bearer-protected route is

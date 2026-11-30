@@ -38,6 +38,13 @@ pub struct RawLoadCell {
     pub raw: i16,
     pub voltage: f32,
 }
+pub const LC2_SCALE: f32 = 1.69661;
+pub const LC2_OFFSET: f32 = 75.37882;
+impl RawLoadCell {
+    pub fn scaled(self) -> f64 {
+        f64::from(self.raw) * f64::from(LC2_SCALE) + f64::from(LC2_OFFSET)
+    }
+}
 #[derive(Debug, PartialEq)]
 pub struct RoutedSensors {
     pub pressures: [Option<f64>; 4],
@@ -61,7 +68,7 @@ pub fn route_sensors(
     RoutedSensors {
         pressures: std::array::from_fn(|i| engineering(adc1[i], adc1_valid && (i < 2 || test))),
         load_cell_1: engineering(adc2[1], adc2_valid),
-        // Never carry scaled data or reuse LC1 calibration for LC2.
+        // Preserve raw transport; the recovered LC2 calibration is independent of LC1.
         load_cell_2: (test && adc2_valid && adc2[2].voltage.is_finite()).then_some(RawLoadCell {
             raw: adc2[2].raw,
             voltage: adc2[2].voltage,

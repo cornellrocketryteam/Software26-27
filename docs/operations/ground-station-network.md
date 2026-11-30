@@ -234,5 +234,5 @@ control-path precautions recorded above. The operator confirms a compatible PoE 
 (`192.168.1.108`), port 1, supplies board power. This is the planned maintenance
 power-cycle path. Board shutdown temporarily stops telemetry and commanding;
 the upstream switches and both bridges must remain powered so port power can
-be restored remotely. The current camera-only adapter still blocks this port
-until its separate control policy and actual PSE mapping are commissioned.
+be restored remotely. The candidate now includes a separate confirmed board-port exception, disabled
+by default until the actual PSE mapping and writable interface are commissioned.

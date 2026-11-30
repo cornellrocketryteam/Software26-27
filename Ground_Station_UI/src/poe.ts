@@ -14,10 +14,17 @@ export function parsePoePorts(raw:unknown):PoePort[]{
 }
 export function canControlPoe(snapshot:NetworkSnapshot|null,device:NetworkDevice,port:PoePort,token:string,fresh:boolean,busy:boolean):boolean{
  const wiring=device.ports?.find(p=>p.port===port.port);
+ const camera=device.id==='fill-poe-1'&&device.address==='192.168.1.107'&&port.port<=3&&port.connectedDevice==='fillcam'+(port.port-1)&&wiring?.connectivityCritical===false;
+ const board=isBoardPoeTarget(device,port);
  return !!snapshot?.powerWritesConfigured&&snapshot.operatorAuthorizationRequired&&fresh&&!busy&&!device.stale&&device.state==='available'
-  &&device.id==='fill-poe-1'&&device.kind==='omada-switch'&&device.address==='192.168.1.107'&&port.port<=3&&port.connectedDevice==='fillcam'+(port.port-1)
-  &&!!wiring&&wiring.connectedDevice===port.connectedDevice&&wiring.poeCapable&&!wiring.connectivityCritical&&port.canSetPower&&port.adminEnabled!==null&&port.detectionStatus!==null
+  &&device.kind==='omada-switch'&&(camera||board)
+  &&!!wiring&&wiring.connectedDevice===port.connectedDevice&&wiring.poeCapable&&port.canSetPower&&port.adminEnabled!==null&&port.detectionStatus!==null
   &&token.length>=24&&token.length<=512&&Array.from(token).every(c=>c.charCodeAt(0)>=32&&c.charCodeAt(0)<=126);
+}
+export function isBoardPoeTarget(device:NetworkDevice,port:PoePort):boolean{
+ const wiring=device.ports?.find(p=>p.port===port.port);
+ return device.id==='fill-poe-2'&&device.address==='192.168.1.108'&&port.port===1&&port.connectedDevice==='fill-station'
+  &&wiring?.connectedDevice==='fill-station'&&wiring.connectivityCritical===true&&wiring.poeSplitterCompatible===true&&wiring.powerCyclePlanned===true;
 }
 export function parsePoeReply(raw:unknown,on:boolean,port:number):{confirmed:boolean;output:boolean}{
  if(!raw||typeof raw!=='object')throw new Error('Invalid PoE reply');const p=raw as Record<string,unknown>;

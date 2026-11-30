@@ -5,6 +5,7 @@ import type {PoePort,RadioMetrics} from './poe.ts';
 export type NetworkPort = {
   port: number; connectedDevice: string | null; poeCapable: boolean;
   connectivityCritical: boolean; powerControlEnabled: boolean;
+  poeSplitterCompatible?: boolean; powerCyclePlanned?: boolean;
 };
 export type NetworkDevice = {
   id: string; kind: 'shelly' | 'omada-switch' | 'omada-bridge'; model: string;
@@ -55,7 +56,9 @@ export function parseNetworkSnapshot(value: unknown): NetworkSnapshot {
         if (typeof p.port !== 'number' || !Number.isInteger(p.port) || p.port < 1 || p.port > 5 || numbers.has(p.port)) throw new Error('Invalid switch port');
         numbers.add(p.port);
         return {port: p.port, connectedDevice: nullableText(p.connectedDevice), poeCapable: bool(p.poeCapable),
-          connectivityCritical: bool(p.connectivityCritical), powerControlEnabled: bool(p.powerControlEnabled)};
+          connectivityCritical: bool(p.connectivityCritical), powerControlEnabled: bool(p.powerControlEnabled),
+          poeSplitterCompatible:p.poeSplitterCompatible===undefined?undefined:bool(p.poeSplitterCompatible),
+          powerCyclePlanned:p.powerCyclePlanned===undefined?undefined:bool(p.powerCyclePlanned)};
       });
     }
     return {id, kind: d.kind as NetworkDevice['kind'], model: text(d.model), address: nullableText(d.address),

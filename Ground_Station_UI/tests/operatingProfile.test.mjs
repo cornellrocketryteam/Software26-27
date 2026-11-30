@@ -16,10 +16,10 @@ test('test mode uses local commands, Hybrid keeps FSW commands',()=>{
  assert.equal(profileAllowsCommand('unknown',{command:'bv_open'}),false);
  assert.equal(profileAllowsCommand('unknown',{command:'get_operating_profile'}),true);
 });
-test('test sensors use local ADCs and LC2 voltage, never inherited calibration',()=>{
+test('test sensors use local ADCs and recovered LC2 calibration, never inherited LC1 scale',()=>{
  const sample={adc1_valid:true,adc2_valid:true,adc1:[{scaled:1},{scaled:2},{scaled:3},{scaled:4}],adc2:[{}, {},{raw:123,voltage:0.25,scaled:9999}]};
- assert.deepEqual(testStandReadings('hybrid-test',sample),{pt3:3,pt4:4,lc2Raw:123,lc2Voltage:0.25});
- assert.deepEqual(testStandReadings('hybrid',sample),{pt3:null,pt4:null,lc2Raw:null,lc2Voltage:null});
+ assert.deepEqual(testStandReadings('hybrid-test',sample),{pt3:3,pt4:4,lc2Raw:123,lc2Voltage:0.25,lc2Scaled:123*1.69661+75.37882});
+ assert.deepEqual(testStandReadings('hybrid',sample),{pt3:null,pt4:null,lc2Raw:null,lc2Voltage:null,lc2Scaled:null});
  sample.adc2_valid=false;assert.equal(testStandReadings('hybrid-test',sample).lc2Raw,null);
 });
 

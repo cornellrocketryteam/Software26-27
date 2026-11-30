@@ -68,6 +68,21 @@ class NetworkTests(unittest.TestCase):
         status,reply,_=self.http_request(registry,token=token,supplied=token,method='POST',path=path,body=body)
         self.assertEqual(status,503);self.assertEqual(reply['outcome'],'unknown');self.assertEqual(adapter.set_port_power.call_count,1)
 
+    def test_board_poe_route_requires_confirmed_splitter_and_still_blocks_bridges(self):
+        from unittest.mock import Mock
+        device={'id':'fill-poe-2','kind':'omada-switch','model':'fixture','address':'192.168.1.108','adapterEnabled':True,
+                'ports':[{'port':1,'connectedDevice':'fill-station','poeCapable':True,'connectivityCritical':True,'poeSplitterCompatible':True,'powerCyclePlanned':True}]}
+        adapter=Mock();adapter.set_port_power.return_value={'port':1,'requestedOn':True,'confirmed':True,'adminEnabled':True,'dispatched':True}
+        registry=self.module.DeviceRegistry({'schemaVersion':1,'devices':[device]},omada_factory=lambda d,c:adapter)
+        token='fixture-operator-token-at-least-24';path='/v1/devices/fill-poe-2/ports/1/power'
+        status,_,_=self.http_request(registry,token=token,supplied=token,method='POST',path=path,body={'on':True,'binding':'a'*64})
+        self.assertEqual(status,200);adapter.set_port_power.assert_called_once_with(1,True,'a'*64)
+        adapter.set_port_power.reset_mock()
+        for target in ('ground-bridge','fill-bridge'):
+            device['ports'][0]['connectedDevice']=target
+            with self.assertRaises(ValueError):registry.set_port_power('fill-poe-2',1,False,'a'*64)
+        adapter.set_port_power.assert_not_called()
+
     def test_runtime_credentials_reject_symlinks_and_fifo(self):
         import os,tempfile
         with tempfile.TemporaryDirectory() as d:

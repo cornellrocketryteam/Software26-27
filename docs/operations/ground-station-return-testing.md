@@ -1,5 +1,12 @@
 # Combined return-to-hardware acceptance
 
+For the current combined session, use [the integrated test](integrated-hardware-test.md).
+It supersedes historical raw-only LC2/schema-3 and camera-only power statements
+below: LC2 recovered scaling is operator-confirmed, CSV is schema 4, `.108:1` has
+a separately gated board-splitter exception, and both bridges remain protected.
+Starlink/EcoFlow activation and Liquid changes are excluded from this session.
+
+
 This is the accumulating checklist for when the operator regains PC/board access.
 It distinguishes software checks already completed from physical tests still
 pending. The final combined update bundle and exact activation commands will be
@@ -583,8 +590,8 @@ bank controls. Actual model semantics remain unverified.
 Use [standalone controls](standalone-omada-controls.md) as one integrated handoff:
 read-only PSE-index GETs first, verify actual device/PSE/physical mapping, then
 explicitly enroll one camera and check administrative read-back plus video
-recovery. Shipped configs contain no active writes. All bridge/uplink/board ports
-remain protected. Confirm no SET on boot/page load/reconnect and no replay after
+recovery. Shipped configs contain no active writes. Bridge/uplink ports
+remain protected; `.108:1` has a separately gated board-splitter exception. Confirm no SET on boot/page load/reconnect and no replay after
 unknown outcomes. The radio profile API/UI is implemented but actual EAP215 OID
 mapping is not supplied. Unsupported MIBs require actual standalone interface
 work, not forcing an example profile. No hardware compatibility was established.
@@ -597,8 +604,9 @@ for live account/REST verification before enabling any action. Host tests are
 not evidence of actual API support. Confirm physical exclusion of both Wi-Fi
 bridges and network infrastructure from every controlled bank/plug/PoE output.
 Board maintenance power cycling is planned through the confirmed compatible
-PoE splitter on `.108:1`; the current camera-only control path still blocks it.
-Verify its separate allowlist/confirmation and remote repower before use.
+PoE splitter on `.108:1`; the candidate supports separately confirmed Off/On for this exact port after
+verified PSE mapping, credentials and explicit write opt-in. Verify remote repower
+without requiring the powered-off board to answer SSH.
 
 For bridge metrics, collect the compact revision/SNMP/alignment evidence set at
 the end of [the standalone guide](standalone-omada-controls.md). A standalone

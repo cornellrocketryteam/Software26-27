@@ -76,7 +76,7 @@ const ADC1_SCALING: [Option<(f32, f32)>; 4] = [
 const ADC2_SCALING: [Option<(f32, f32)>; 4] = [
     Some((PT1500_SCALE, PT1500_OFFSET)),     // Ch0: PT5
     Some((LOADCELL_SCALE, LOADCELL_OFFSET)), // Ch1: Load Cell
-    None,                                    // Ch2: Hybrid-test LC2 raw/voltage only
+    None,                                    // Ch2: selected separately for Hybrid-test LC2
     None,                                    // Ch3: unused
 ];
 
@@ -1406,7 +1406,11 @@ async fn adc_monitoring_task(
             let mut hw = hardware.lock().await;
             let one = read_adc(hw.adc_mut("adc1"), &ADC1_SCALING).await;
             let one_captured = Instant::now();
-            let two = read_adc(hw.adc_mut("adc2"), &ADC2_SCALING).await;
+            let mut adc2_scaling = ADC2_SCALING;
+            if hw.routing_mode == operating_runtime::RoutingMode::HybridTest {
+                adc2_scaling[2] = Some((operating_runtime::LC2_SCALE, operating_runtime::LC2_OFFSET));
+            }
+            let two = read_adc(hw.adc_mut("adc2"), &adc2_scaling).await;
             (one, one_captured, two, Instant::now())
         };
         let mut readings = adc_readings.lock().await;

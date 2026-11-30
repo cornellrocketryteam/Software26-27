@@ -16,6 +16,25 @@ class PoeTests(unittest.TestCase):
    self.on=on
   self.query=query
   return PoeAccess(DEVICE,{'community':'read','writeCommunity':'write'},query=query,write=write)
+ def test_board_splitter_off_and_on_leave_network_reachable(self):
+  import copy
+  self.fixture();device=copy.deepcopy(DEVICE)
+  device.update(id='fill-poe-2',address='192.168.1.108')
+  device['ports'][0].update(connectedDevice='fill-station',connectivityCritical=True,poeSplitterCompatible=True,powerCyclePlanned=True)
+  access=PoeAccess(device,{'community':'read','writeCommunity':'write'},query=self.query,write=lambda *args:self.writes.append(args))
+  self.assertTrue(access.allowed(1))
+  # An off board has no carrier, but the switch's PSE state remains readable.
+  self.on=False
+  self.assertTrue(access.rows(self.query(),True)[0]['canSetPower'])
+  access.change(1,True,access.oids)
+  self.assertEqual(len(self.writes),1)
+  for flag in ('poeSplitterCompatible','powerCyclePlanned','powerControlEnabled'):
+   unsafe=copy.deepcopy(device);unsafe['ports'][0][flag]=False
+   blocked=PoeAccess(unsafe,{'community':'read','writeCommunity':'write'},query=self.query)
+   self.assertFalse(blocked.allowed(1))
+  for identity in ('ground-bridge','fill-bridge','router'):
+   unsafe=copy.deepcopy(device);unsafe['ports'][0]['connectedDevice']=identity
+   self.assertFalse(PoeAccess(unsafe,{'community':'read','writeCommunity':'write'},query=self.query).allowed(1))
  def test_readback_and_exact_set_once(self):
   access=self.fixture();reply,values=access.change(1,False,access.oids)
   self.assertEqual(self.writes,[(1,3,False)]);self.assertTrue(reply['confirmed']);self.assertFalse(reply['adminEnabled'])

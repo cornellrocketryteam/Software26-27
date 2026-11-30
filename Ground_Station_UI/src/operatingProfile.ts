@@ -23,8 +23,10 @@ export const finiteReading=(value:unknown):number|null => typeof value==='number
 export function testStandReadings(profile:OperatingProfile, data:ADC) {
   const local=profile==='hybrid-test';
   const lc2=local && data.adc2_valid===true && finiteReading(data.adc2?.[2]?.voltage)!==null;
+  const raw=lc2 && Number.isInteger(data.adc2?.[2]?.raw) && data.adc2![2].raw! >= -32768 && data.adc2![2].raw! <= 32767 ? data.adc2![2].raw! : null;
   return {pt3:local && data.adc1_valid===true?finiteReading(data.adc1?.[2]?.scaled):null,
     pt4:local && data.adc1_valid===true?finiteReading(data.adc1?.[3]?.scaled):null,
-    lc2Raw:lc2 && Number.isInteger(data.adc2?.[2]?.raw)?data.adc2![2].raw!:null,
-    lc2Voltage:lc2?finiteReading(data.adc2?.[2]?.voltage):null};
+    lc2Raw:raw,
+    lc2Voltage:lc2?finiteReading(data.adc2?.[2]?.voltage):null,
+    lc2Scaled:raw===null?null:raw*1.69661+75.37882};
 }

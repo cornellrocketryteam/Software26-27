@@ -38,8 +38,8 @@ retain their existing manual paths. State labels are cached driver/command
 readback; they do not prove physical position or freshness.
 
 The added readings line shows local PT3/PT4 on ADC1 CH2/CH3 and LC2 raw counts /
-voltage on ADC2 CH2. LC1 retains its existing calibration with no newly inferred
-engineering unit. LC2 never displays inherited scaled/force values. Failed ADCs,
+voltage and recovered scaled reading on ADC2 CH2. LC1 retains its existing calibration with no newly inferred
+engineering unit. LC2 uses `raw * 1.69661 + 75.37882`, with units unconfirmed; it never inherits LC1 coefficients. Failed ADCs,
 missing or nonfinite data display Unavailable; zero remains a measurement.
 
 FSW-only key, maintenance controls, rocket-state display and Recovery navigation

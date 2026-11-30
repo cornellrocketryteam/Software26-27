@@ -70,7 +70,7 @@ export default function NetworkDevicesPage() {
     writing.current = true; epoch.current++; setBusy(true); setReceivedAt(0);
     const controller = new AbortController(); postController.current = controller;
     const deadline = setTimeout(() => controller.abort(), 8000);
-    setNotice(action.port!==undefined?'Sending explicit camera PoE request; awaiting administrative readback…':'Sending explicit power request; awaiting relay readback…');
+    setNotice(action.port!==undefined?'Sending explicit PoE request; awaiting administrative readback…':'Sending explicit power request; awaiting relay readback…');
     try {
       const suffix=action.port!==undefined?`ports/${action.port}/power`:'output';
       const response = await fetch(`/network-api/v1/devices/${encodeURIComponent(action.id)}/${suffix}`, {
@@ -89,7 +89,7 @@ export default function NetworkDevicesPage() {
       const raw=await response.json();
       const reply = action.port!==undefined?parsePoeReply(raw,action.on,action.port):parsePowerReply(raw, action.on);
       if (mounted.current) {
-        setNotice(reply.confirmed ? action.port!==undefined?`PoE configuration reported ${reply.output?'Enabled':'Disabled'}. Waiting for fresh status; camera health is not confirmed.`:`Relay reported ${reply.output ? 'On' : 'Off'}. Waiting for fresh status; this does not prove the attached load is operating.`
+        setNotice(reply.confirmed ? action.port!==undefined?`PoE configuration reported ${reply.output?'Enabled':'Disabled'}. Waiting for fresh status; load health is not confirmed.`:`Relay reported ${reply.output ? 'On' : 'Off'}. Waiting for fresh status; this does not prove the attached load is operating.`
           : `Request not confirmed: relay reported ${reply.output ? 'On' : 'Off'}. Inspect before another request.`);
         if (!reply.confirmed) setToken('');
       }
@@ -125,11 +125,11 @@ export default function NetworkDevicesPage() {
         <p>{snapshot?.powerWritesConfigured ? 'Authorization is checked by the server for each request. Token is not saved.' : 'Power writes are not configured on the server.'}</p>
       </div>
       {notice && <p role="status" className="mb-4 font-semibold">{notice}</p>}
-      {pending && <div role="dialog" aria-modal="true" aria-label={pending.port!==undefined?'Confirm camera PoE':'Confirm plug power'} className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+      {pending && <div role="dialog" aria-modal="true" aria-label={pending.port!==undefined?(pending.load==='fill-station'?'Confirm board PoE':'Confirm camera PoE'):'Confirm plug power'} className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
         <div className="bg-[#D9D9D9] border-[6px] border-black rounded-3xl p-6 max-w-lg">
           <h2 className="text-2xl font-semibold">Turn {pending.on ? 'On' : 'Off'} {pending.id}?</h2>
           <p>{pending.load} · {pending.address}{pending.port!==undefined?` · port ${pending.port}`:''}</p>
-          <p className="my-3">{pending.port!==undefined?'This changes camera PoE immediately. The stream may stop; turning PoE on does not prove camera recovery.':'This sends an immediate relay request. Confirm the connected load is ready.'}</p>
+          <p className="my-3">{pending.port!==undefined?(pending.load==='fill-station'?'This immediately changes SK-AM64B power. Turning it off stops telemetry and commanding and can interrupt recordings. Stop the physical test and export important recordings first; buffered rows may be lost. The switch and bridges remain powered. Use a separate confirmed On request to restore power; there is no automatic cycle or retry.':'This changes camera PoE immediately. The stream may stop; turning PoE on does not prove camera recovery.'):'This sends an immediate relay request. Confirm the connected load is ready.'}</p>
           <button onClick={() => void confirmPower()} className="bg-[#E27D7D] border-[4px] border-black rounded-xl px-4 py-2 mr-3">Confirm power request</button>
           <button onClick={() => setPending(null)} className="bg-white border-[4px] border-black rounded-xl px-4 py-2">Cancel</button>
         </div>

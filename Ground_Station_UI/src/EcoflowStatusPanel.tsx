@@ -52,7 +52,7 @@ export default function EcoflowStatusPanel() {
       <p>Battery: {reading(status?.batteryPercent,'%')}</p><p>Total input: {reading(status?.inputWatts,' W')}</p><p>Total output: {reading(status?.outputWatts,' W')}</p>
       <p>AC output: {reading(status?.acOutputWatts,' W')} · {bank(status?.acOutputEnabled)}</p>
       <p>12V DC output: {reading(status?.dc12vOutputWatts,' W')} · {bank(status?.dc12vOutputEnabled)}</p>
-      <p>Device time estimate: {reading(status?.remainingMinutes,' min')}</p>
+      <p>AC input: {reading(status?.acInputWatts,' W')}</p><p>DC input: {reading(status?.dcInputWatts,' W')}</p><p>USB-C input: {reading(status?.usbCInputWatts,' W')}</p>
     </div>
     <div className="border-2 border-black rounded-xl bg-white p-3 my-3">
       <h3 className="font-semibold">AC sockets · one shared bank</h3><p>FillStation0 · FillStation1 · FillStation2 · FillStation3</p>
@@ -66,7 +66,7 @@ export default function EcoflowStatusPanel() {
     </div>
     <p>USB-C output: {reading(status?.usbCOutputWatts,' W')} · Independent switching unavailable.</p>
     <p>Read-only cloud readings. Device sample time is unknown; these are not verified live readings or individual socket measurements.</p>
-    <p>Bank state does not confirm power delivery. The device time estimate is not guaranteed runtime; 12V DC excludes USB outputs.</p>
+    <p>Bank state does not confirm power delivery. Runtime estimate unavailable until API units are verified; 12V DC excludes USB outputs.</p>
     <p>Wi-Fi bridge power is never a controlled load. No 12V, USB-C or whole-station switch command is provided.</p>
     {notice&&<p role="status" className="mt-2 font-semibold">{notice}</p>}
     {pending&&<div role="dialog" aria-modal="true" aria-label="Confirm EcoFlow AC bank" className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"><div className="bg-[#D9D9D9] border-[6px] border-black rounded-3xl p-6 max-w-lg">

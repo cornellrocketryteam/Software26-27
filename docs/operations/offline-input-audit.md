@@ -97,3 +97,10 @@ and [recursive derivation inspection](https://nix.dev/manual/nix/2.32/command-re
 After a passing static audit, the separate explicit
 [offline-pin command](offline-input-pins.md) can retain those checked paths.
 The audit itself remains read-only and adds no roots.
+
+Recursive recipe JSON is bounded at 64 MiB so the actual combined NixOS graph
+fits; stderr, time, graph/path-count and registration-call limits remain bounded.
+A full static inventory is deliberately conservative: missing transitive sources
+do not prove that a build will need them when suitable intermediate outputs are
+already built. Only an actual successful network-isolated build establishes that
+artifact's offline build result. Static input retention is a separate claim.

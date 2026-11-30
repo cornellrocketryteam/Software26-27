@@ -381,10 +381,11 @@
           "channel": 2,
           "readings": [
             "raw",
-            "voltage"
+            "voltage",
+            "engineering"
           ],
-          "calibrationStatus": "uncalibrated",
-          "calibrationRef": null,
+          "calibrationStatus": "existing",
+          "calibrationRef": "software25-26:e6689bc4:raw*1.69661+75.37882",
           "engineeringUnit": null,
           "range": null
         }

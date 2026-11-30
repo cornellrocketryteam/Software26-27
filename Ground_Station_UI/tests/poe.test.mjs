@@ -13,3 +13,12 @@ test('PoE parser rejects invalid bindings, duplicate ports and malformed readbac
  assert.throws(()=>parsePoeReply({port:4,requestedOn:false,confirmed:true,adminEnabled:false,dispatched:true},false,1));
 });
 test('radio profiles keep signed RSSI and unknowns, not generic ping',()=>{const raw={rssiDbm:-55,snrDb:null,rxRateMbps:100,txRateMbps:null,associated:false};assert.equal(parseRadio(raw).rssiDbm,-55);assert.throws(()=>parseRadio({...raw,rssiDbm:5}));});
+
+test('board splitter power remains available when board is off, never for bridges',()=>{
+ const p={...port,connectedDevice:'fill-station',adminEnabled:false,detectionStatus:1};
+ const wiring={port:1,connectedDevice:'fill-station',poeCapable:true,connectivityCritical:true,poeSplitterCompatible:true,powerCyclePlanned:true};
+ const d={...device,id:'fill-poe-2',address:'192.168.1.108',ports:[wiring]};
+ assert.equal(canControlPoe(snapshot,d,p,token,true,false),true);
+ for(const field of ['poeSplitterCompatible','powerCyclePlanned'])assert.equal(canControlPoe(snapshot,{...d,ports:[{...wiring,[field]:false}]},p,token,true,false),false);
+ for(const connectedDevice of ['ground-bridge','fill-bridge','router'])assert.equal(canControlPoe(snapshot,{...d,ports:[{...wiring,connectedDevice}]},{...p,connectedDevice},token,true,false),false);
+});

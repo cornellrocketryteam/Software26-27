@@ -1,4 +1,4 @@
-"""Explicit standard-MIB camera PoE capability. No vendor HTTP guesses."""
+"""Explicit standard-MIB camera and board-splitter PoE capability."""
 import hashlib
 import json
 import re
@@ -9,6 +9,16 @@ ADMIN='1.3.6.1.2.1.105.1.1.1.3'
 DETECTION='1.3.6.1.2.1.105.1.1.1.6'
 
 class PoeBusy(Exception):pass
+
+def allowed_target(device,port):
+ if type(port) is not int:return False
+ item=next((p for p in device.get('ports',[]) if p.get('port')==port),{})
+ camera=(device.get('id')=='fill-poe-1' and device.get('address')=='192.168.1.107' and port in (1,2,3)
+  and item.get('connectedDevice')=='fillcam'+str(port-1) and item.get('connectivityCritical') is False)
+ board=(device.get('id')=='fill-poe-2' and device.get('address')=='192.168.1.108' and port==1
+  and item.get('connectedDevice')=='fill-station' and item.get('connectivityCritical') is True
+  and item.get('poeSplitterCompatible') is True and item.get('powerCyclePlanned') is True)
+ return device.get('kind')=='omada-switch' and item.get('poeCapable') is True and (camera or board)
 
 class PoeAccess:
  def __init__(self,device,auth,*,query=snmp_query,write=set_poe_admin):
@@ -43,9 +53,7 @@ class PoeAccess:
 
  def allowed(self,port):
   item=self.wiring.get(port,{})
-  return (self.device['id']=='fill-poe-1' and self.device['address']=='192.168.1.107' and port in (1,2,3)
-   and item.get('connectedDevice')=='fillcam'+str(port-1) and item.get('connectivityCritical') is False
-   and item.get('poeCapable') is True and item.get('powerControlEnabled') is True and self.write_community is not None)
+  return allowed_target(self.device,port) and item.get('powerControlEnabled') is True and self.write_community is not None
 
  def rows(self,values,current):
   matched=values.get(OBJECT)==self.expected;result=[]
@@ -59,7 +67,7 @@ class PoeAccess:
   return result
 
  def change(self,port,on,read_oids):
-  if type(port) is not int or port not in self.mappings or type(on) is not bool or not self.allowed(port):raise ValueError('Camera power control unavailable')
+  if type(port) is not int or port not in self.mappings or type(on) is not bool or not self.allowed(port):raise ValueError('Mapped load power control unavailable')
   try:before=self.query(self.device['address'],self.read_community,read_oids)
   except Exception:raise ValueError('PoE preflight unavailable; no SET dispatched') from None
   row=next(r for r in self.rows(before,True) if r['port']==port)

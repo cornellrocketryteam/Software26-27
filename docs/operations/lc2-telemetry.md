@@ -1,9 +1,9 @@
 # Hybrid-test LC2 telemetry
 
 The candidate now carries ADC2 CH2 as raw counts and voltage, with explicit
-validity. It does not apply LC1 calibration, calculate force or infer engineering
-units. This is implemented and host-tested; paired image targets are now available.
-Profile-aware CSV is implemented; UI/Grafana views remain separate work.
+validity. The operator-approved [recovered LC2 calibration](../../fill-station/docs/LC2_CALIBRATION.md)
+is displayed separately; it does not reuse LC1 calibration or infer units. This is implemented and host-tested; paired image targets are now available.
+Profile-aware CSV schema 4 and the original-style Commanding/Hybrid-test Grafana views now include the recovered scaled value, raw counts and voltage.
 
 ## Wire and storage contract
 
@@ -40,11 +40,11 @@ state is still not a physical valve position measurement.
 
 ## Deployment and later checks
 
-Provision PC schema/migrations 001–005, EMQX schema/rule/action and reader grants
+Provision PC schema/migrations 001–006, EMQX schema/rule/action and reader grants
 before enabling a v2 producer. An older v1-only stack does not provide LC2 integrity
 or display support. Runtime asset packaging includes 004 before role grants and
 broker reconciliation. Existing selected-session views/functions include the new
-columns; the accepted dashboard still has no dedicated LC2 panel.
+columns; the separate Hybrid-test dashboard includes LC2 raw/voltage/scaled readings; the default FillOps remains retained.
 
 After the complete Hybrid-test candidate is ready, verify all of these together:
 

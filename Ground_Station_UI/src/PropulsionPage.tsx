@@ -141,10 +141,10 @@ export function PropulsionPage() {
         sessionStorage.setItem('hasLaunched', String(hasLaunched));
     }, [hasLaunched]);
 
-    const [additionalSensors,setAdditionalSensors]=useState({pt3:null as number|null,pt4:null as number|null,lc2Raw:null as number|null,lc2Voltage:null as number|null});
+    const [additionalSensors,setAdditionalSensors]=useState({pt3:null as number|null,pt4:null as number|null,lc2Raw:null as number|null,lc2Voltage:null as number|null,lc2Scaled:null as number|null});
     const testStand=operatingProfile==='hybrid-test';
     const fswEnabled=operatingProfile!=='unknown' && !testStand;
-    useEffect(()=>{setAdditionalSensors({pt3:null,pt4:null,lc2Raw:null,lc2Voltage:null});},[operatingProfile,wsReady]);
+    useEffect(()=>{setAdditionalSensors({pt3:null,pt4:null,lc2Raw:null,lc2Voltage:null,lc2Scaled:null});},[operatingProfile,wsReady]);
     const pageActiveRef = useRef(false);
     const pendingActionRef = useRef<ValveKey | null>(null); // Use useRef to store the pending action for confirmation
     const adcDataRef = useRef<AdcDataMessage[]>([]); // Use useRef to store the latest ADC data received from the server
@@ -360,7 +360,7 @@ export function PropulsionPage() {
             case "fsw_telemetry":
                 if(!fswEnabled) break;
                 setAdditionalSensors({pt3:data.connected?finiteReading(data.telemetry?.pt3):null,
-                    pt4:data.connected?finiteReading(data.telemetry?.pt4):null,lc2Raw:null,lc2Voltage:null});
+                    pt4:data.connected?finiteReading(data.telemetry?.pt4):null,lc2Raw:null,lc2Voltage:null,lc2Scaled:null});
                 if (umbilicalDataRef.current.length > 500) { //Limit the size of the ADC data array to prevent memory issues, adjust as needed based on how much data you want to keep track of
                     umbilicalDataRef.current.shift();   //Remove the oldest entry when we exceed the limit
                 }
@@ -514,7 +514,7 @@ export function PropulsionPage() {
                     {hardwareError && <p role="alert">{hardwareError}</p>}
                     <p>Profile: {operatingProfile} · PT1: {sensorValues[0] ?? 'Unavailable'} PSI · PT2: {sensorValues[1] ?? 'Unavailable'} PSI · QD release energizes SV5; output off does not reconnect it.</p>
                     <p>PT3: {additionalSensors.pt3 ?? 'Unavailable'} PSI · PT4: {additionalSensors.pt4 ?? 'Unavailable'} PSI · LC1: {sensorValues[2] ?? 'Unavailable'} (existing calibration)</p>
-                    {testStand && <p>LC2: {additionalSensors.lc2Raw ?? 'Unavailable'} raw · {additionalSensors.lc2Voltage ?? 'Unavailable'} V (uncalibrated)</p>}
+                    {testStand && <p>LC2: {additionalSensors.lc2Raw ?? 'Unavailable'} raw · {additionalSensors.lc2Voltage ?? 'Unavailable'} V · {additionalSensors.lc2Scaled?.toFixed(3) ?? 'Unavailable'} scaled (units unconfirmed)</p>}
                 </div>
                 {/* Main Content */}
                 <div className="flex gap-5 p-8">

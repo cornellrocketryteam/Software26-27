@@ -48,7 +48,7 @@ class EcoflowProbeTests(unittest.TestCase):
 
     def test_snapshot_is_not_sample_freshness(self):
         def fetch(region, credentials, endpoint, params):
-            return [{'sn': 'ABC', 'online': 1}] if endpoint == 'list' else {'bms_bmsStatus.soc': 0, 'pd.wattsInSum': 1, 'pd.wattsOutSum': 12}
+            return [{'sn': 'ABC', 'online': 1}] if endpoint == 'list' else {'pd.soc': 0, 'inv.inputWatts': 1, 'mppt.inWatts': 0, 'pd.typecChaWatts': 0, 'pd.wattsOutSum': 12}
         result = m.probe('us', {}, 'ABC', fetch)
         self.assertEqual(result['batteryPercent'], 0)
         self.assertFalse(result['deviceSampleTimeKnown'])
@@ -60,10 +60,23 @@ class EcoflowProbeTests(unittest.TestCase):
     def test_bank_metrics_and_remaining_time_are_optional_and_strict(self):
         value=m.metrics({'inv.outputWatts':0,'pd.carWatts':12,'pd.remainTime':90,'mppt.cfgAcEnabled':0,'pd.carState':1})
         self.assertEqual(value['acOutputWatts'],0);self.assertEqual(value['dc12vOutputWatts'],12)
-        self.assertEqual(value['remainingMinutes'],90);self.assertIs(value['acOutputEnabled'],False)
+        self.assertIsNone(value['remainingMinutes']);self.assertIs(value['acOutputEnabled'],False)
         self.assertIs(value['dc12vOutputEnabled'],True)
         value=m.metrics({'pd.remainTime':65535,'mppt.cfgAcEnabled':255,'pd.carState':'1'})
         for key in ('remainingMinutes','acOutputEnabled','dc12vOutputEnabled'):self.assertIsNone(value[key])
+
+    def test_documented_river_fields_and_complete_input_sum(self):
+        value=m.metrics({'pd.soc':29,'inv.inputWatts':10,'mppt.inWatts':20,'pd.typecChaWatts':0,'pd.typec1Watts':18,'bms_emsStatus.dsgRemainTime':5999})
+        self.assertEqual(value['batteryPercent'],29)
+        self.assertEqual(value['inputWatts'],30)
+        self.assertEqual(value['acInputWatts'],10)
+        self.assertEqual(value['dcInputWatts'],20)
+        self.assertEqual(value['usbCInputWatts'],0)
+        self.assertEqual(value['usbCOutputWatts'],18)
+        self.assertIsNone(value['remainingMinutes'])
+        partial=m.metrics({'inv.inputWatts':10,'pd.wattsInSum':999,'pd.remainTime':90})
+        self.assertIsNone(partial['inputWatts'])
+        self.assertIsNone(partial['remainingMinutes'])
 
     def test_unenrolled_refused(self):
         with self.assertRaises(m.ProbeError):

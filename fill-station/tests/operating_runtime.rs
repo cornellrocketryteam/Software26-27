@@ -7,7 +7,7 @@ fn samples() -> [Sample; 4] {
     })
 }
 #[test]
-fn test_stand_routes_all_local_pressures_and_uncalibrated_lc2() {
+fn test_stand_routes_all_local_pressures_and_separate_lc2() {
     let routed = route_sensors(RoutingMode::HybridTest, samples(), true, samples(), true);
     assert_eq!(
         routed.pressures,
@@ -152,4 +152,12 @@ fn missing_devices_have_no_diagnostic_claims() {
         smol::block_on(hardware.output_diagnostics()),
         [fill_station::operating_runtime::OutputDiagnostic::default(); 3]
     );
+}
+
+#[test]
+fn second_load_cell_uses_recovered_raw_count_calibration() {
+    let routed=route_sensors(RoutingMode::HybridTest,samples(),true,samples(),true);
+    let lc2=routed.load_cell_2.unwrap();
+    assert!((lc2.scaled()-(102.0*1.69661+75.37882)).abs()<0.001);
+    assert!((lc2.scaled()-1002.0).abs()>1.0);
 }

@@ -39,7 +39,7 @@ class OperatingProfilesTests(unittest.TestCase):
         self.assertEqual(sensors['pt4']['owner'], 'fsw')
         self.assertNotIn('lc2', sensors)
 
-    def test_test_stand_has_only_local_devices_and_second_uncalibrated_load_cell(self):
+    def test_test_stand_has_only_local_devices_and_recovered_second_load_cell(self):
         p = self.profiles['hybrid-test']
         self.assertFalse(p['fswEnabled'])
         self.assertTrue(all(d['owner']=='local' for d in p['controls']+p['sensors']))
@@ -52,8 +52,8 @@ class OperatingProfilesTests(unittest.TestCase):
         self.assertEqual((sensors['lc1']['deviceId'],sensors['lc1']['channel']), ('adc2',1))
         lc2 = sensors['lc2']
         self.assertEqual((lc2['deviceId'],lc2['channel']), ('adc2',2))
-        self.assertEqual(lc2['readings'], ['raw','voltage'])
-        self.assertIsNone(lc2['calibrationRef'])
+        self.assertEqual(lc2['readings'], ['raw','voltage','engineering'])
+        self.assertEqual(lc2['calibrationRef'],'software25-26:e6689bc4:raw*1.69661+75.37882')
         self.assertIsNone(lc2['engineeringUnit'])
 
     def test_qd_release_polarity_and_feedback_are_explicit(self):
@@ -68,8 +68,8 @@ class OperatingProfilesTests(unittest.TestCase):
         cases = []
         p = copy.deepcopy(self.profiles['hybrid-test']); p['controls'][0]['owner']='fsw'; cases.append(p)
         p = copy.deepcopy(self.profiles['hybrid-test']); p['sensors'][1]['channel']=p['sensors'][0]['channel']; cases.append(p)
-        p = copy.deepcopy(self.profiles['hybrid-test']); p['sensors'][-1]['readings'].append('engineering'); cases.append(p)
-        p = copy.deepcopy(self.profiles['hybrid-test']); p['sensors'][-1]['calibrationRef']='borrow-lc1'; cases.append(p)
+        p = copy.deepcopy(self.profiles['hybrid-test']); p['sensors'][-1]['readings'].remove('engineering'); cases.append(p)
+        p = copy.deepcopy(self.profiles['hybrid-test']); p['sensors'][-1]['calibrationRef']=None; cases.append(p)
         p = copy.deepcopy(self.profiles['hybrid']); p['controls'][0]['deviceId']='sv2'; cases.append(p)
         p = copy.deepcopy(self.profiles['hybrid-test']); p['controls'][0]['deviceId']='missing-device'; cases.append(p)
         p = copy.deepcopy(self.profiles['hybrid-test']); p['sensors'][0]['channel']=True; cases.append(p)

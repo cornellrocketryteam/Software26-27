@@ -1,5 +1,14 @@
 # Ground/fill-station feature status — November 29, 2026
 
+Current integrated candidate: [full hardware-session coverage](integrated-hardware-test.md).
+The November 30 update implements the `.108:1` confirmed-splitter board PoE
+exception, recovered LC2 raw-count scaling (units unconfirmed), CSV schema 4,
+documented EcoFlow read mappings, and installation of operator tools/Git/Python.
+The Linux device package now passes 105 actual package checks after correcting
+hashed test filenames. New full PC/OSPI build and physical acceptance results
+must be recorded separately; older historical entries below are not current
+claims that these source features are absent.
+
 This separates earlier operator acceptance from current implementation. The latest
 combined source has not been deployed during the hardware-access gap. Earlier
 successful tests do not prove every newly committed change is running on the PC.
@@ -26,7 +35,7 @@ successful tests do not prove every newly committed change is running on the PC.
 | Shelly plugs | Local RPC backend and manual control UI implemented/tested; two entries intentionally disabled | Addresses, identities/load mapping and real on/off/read-back acceptance |
 | Three operating-profile definitions | Definitions, opt-in compiler and runtime sensor/FSW policy implemented and host-tested | Native build and physical acceptance; Liquid mapping; saved base wiring retained |
 | MQTT source timestamps, ordering and deduplication | Producer metadata, SQL storage/deduplication, explicit sessions and profile source-time charts implemented and host/PostgreSQL-tested; arrival partition retained | Timescale/EMQX acceptance, physical LAN clock validation and deployed session/chart acceptance |
-| hybrid-test image with LC2 | Paired image target, firmware routing, LC2 raw/voltage, CSV and profile-aware UI/Grafana implemented and host-tested | Native OSPI builds and combined hardware acceptance |
+| hybrid-test image with LC2 | Paired image target, firmware routing, LC2 raw/voltage plus operator-confirmed recovered scaling, CSV schema 4 and profile-aware UI/Grafana implemented and host-tested | Native OSPI builds and combined hardware acceptance |
 | Hybrid/Liquid/test UI and Grafana variants | Commanding runtime-profile routing and views implemented/tested with original styling; legacy Liquid retained | Normal Hybrid and Hybrid-test Grafana implemented/SQL tested; Liquid mapping and real combined deployment remain |
 | Starlink / WAN health | Generic TCP probes plus manual terminal probe and optional isolated terminal collector/Network card implemented; defaults off | Native package, real terminal model/schema, route, outage and reboot acceptance |
 | EcoFlow RIVER 2 Pro | Enrollment probe, isolated collector/card with optional AC/12V/USB-C/time readings and opt-in shared AC controls implemented; disabled by default | Account/model/REST verification, live readings and switching; no USB-C or per-socket controls; board power cycling planned separately through `.108:1` PoE splitter |

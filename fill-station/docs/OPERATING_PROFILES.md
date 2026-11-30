@@ -16,7 +16,7 @@ see the build-selector table below.
 | PT1/PT2 | Local ADC1 CH0/CH1, 0–1500 PSI | Same |
 | PT3/PT4 | FSW over umbilical | Local ADC1 CH2/CH3, 0–1500 PSI |
 | LC1 | Local ADC2 CH1; retain existing calibration | Same |
-| LC2 | Absent | Local ADC2 CH2; raw/voltage only |
+| LC2 | Absent | Local ADC2 CH2; recovered `1.69661 * raw + 75.37882`, units unconfirmed |
 | Ball valve | Local existing connection | Same |
 | QD | Local SV5 solenoid | Same |
 | Igniters 1/2 | Local existing connections | Same |
@@ -32,8 +32,9 @@ feedback is output intent/continuity, not mechanical position. No pulse or
 actuation sequence is introduced. Igniter continuity is not proof of ignition.
 Existing scaled sensor coefficients are referenced, not copied or recalibrated.
 LC1's engineering unit is left unknown in this contract until confirmed; its
-existing firmware coefficients are unchanged. LC2 has no borrowed calibration,
-engineering unit or force value. Raw/voltage must remain visibly distinct.
+existing firmware coefficients are unchanged. LC2 uses the operator-confirmed recovered calibration documented in
+[LC2_CALIBRATION.md](LC2_CALIBRATION.md). Its units remain unconfirmed; raw/voltage
+remain separately visible. LC1 calibration is not reused.
 
 Liquid retains its current physical wiring. Its devices are explicitly unmapped
 in the semantic contract: no sensor channels, new control meanings or FSW policy

@@ -2,7 +2,7 @@
 # runtime credentials. See docs/operations/telemetry-stack.md for acceptance.
 { config, pkgs, ... }:
 {
-  environment.systemPackages = [ (pkgs.callPackage ../../packages/crt/platform-cli/package.nix {
+  environment.systemPackages = [ pkgs.git pkgs.python3 (pkgs.callPackage ../../packages/crt/platform-cli/package.nix {
     nix = config.nix.package;
   }) ];
   groundStation = {

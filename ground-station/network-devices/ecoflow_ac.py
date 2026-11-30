@@ -16,8 +16,8 @@ def ac_request(region,credentials,serial,on,nonce,timestamp):
     if region not in HOSTS or not isinstance(serial,str) or not re.fullmatch(r'[A-Za-z0-9]{1,64}',serial) or type(on) is not bool:
         raise ValueError('Invalid AC-only request')
     params={'enabled':int(on),'out_voltage':-1,'out_freq':255,'xboost':255}
-    body={'sn':serial,'moduleType':5,'operateType':'acOutCfg','params':params}
-    flat={'sn':serial,'moduleType':5,'operateType':'acOutCfg',**{'params.'+key:value for key,value in params.items()}}
+    body={'sn':serial,'id':nonce,'version':'1.0','moduleType':5,'operateType':'acOutCfg','params':params}
+    flat={'sn':serial,'id':nonce,'version':'1.0','moduleType':5,'operateType':'acOutCfg',**{'params.'+key:value for key,value in params.items()}}
     signed='&'.join(key+'='+str(flat[key]) for key in sorted(flat))
     signed+=f'&accessKey={credentials["accessKey"]}&nonce={nonce}&timestamp={timestamp}'
     signature=hmac.new(credentials['secretKey'].encode(),signed.encode(),hashlib.sha256).hexdigest()

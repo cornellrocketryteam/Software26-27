@@ -48,6 +48,7 @@ in
     };
   };
   config = lib.mkIf cfg.enable {
+    environment.systemPackages = [ package ];
     assertions = [ {
       assertion = cfg.credentialsFile == null || runtimeFile cfg.credentialsFile;
       message = "Network device credentials must be an absolute runtime path outside the Nix store.";

@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from shelly import ShellyDevice, UnknownOutcome
 from wan import WanMonitor, disabled_status
 from omada_monitor import OmadaMonitor
-from omada_poe import PoeBusy
+from omada_poe import PoeBusy,allowed_target
 
 ID=re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z')
 
@@ -103,10 +103,8 @@ class DeviceRegistry:
     def set_port_power(self,name,port,on,binding):
         if name not in self.devices:raise KeyError(name)
         device=self.devices[name]
-        wiring=next((item for item in device.get('ports',[]) if item.get('port')==port),{})
-        if (name!='fill-poe-1' or device.get('address')!='192.168.1.107' or type(port) is not int or port not in (1,2,3)
-            or wiring.get('connectedDevice')!='fillcam'+str(port-1) or wiring.get('poeCapable') is not True or wiring.get('connectivityCritical') is not False):
-            raise ValueError('Only explicitly mapped camera ports can be controlled')
+        if not allowed_target(device,port):
+            raise ValueError('Only explicitly mapped camera or board-splitter ports can be controlled')
         adapter=self.adapters.get(name)
         if self.devices[name]['kind']!='omada-switch' or adapter is None or not hasattr(adapter,'set_port_power'):raise ValueError('PoE control unavailable')
         return adapter.set_port_power(port,on,binding)

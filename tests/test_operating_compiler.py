@@ -19,14 +19,14 @@ class OperatingCompiler(unittest.TestCase):
         self.assertTrue(result['operating']['definition']['fswEnabled'])
         self.assertEqual(result['runtime']['configured_devices_mask'],sum(1<<compiler.ROLES.index(r) for r in roles))
 
-    def test_test_stand_reuses_connectors_and_keeps_second_load_cell_uncalibrated(self):
+    def test_test_stand_reuses_connectors_and_keeps_recovered_lc2_calibration(self):
         result=compiler.compile_operating_profile('hybrid-test')
         roles={d['role'] for d in result['runtime']['devices'] if d['role']}
         self.assertEqual(roles,{'ig1','ig2','adc1','adc2','sv1','sv2','sv5','mav','ball_valve'})
         self.assertFalse(result['operating']['definition']['fswEnabled'])
         sensors={s['id']:s for s in result['operating']['definition']['sensors']}
         self.assertEqual((sensors['lc2']['deviceId'],sensors['lc2']['channel']),('adc2',2))
-        self.assertIsNone(sensors['lc2']['calibrationRef'])
+        self.assertEqual(sensors['lc2']['calibrationRef'],'software25-26:e6689bc4:raw*1.69661+75.37882')
         old={d['id']:d for d in compiler.compile_profile(compiler.load_profile('hybrid'))['runtime']['devices']}
         for d in result['runtime']['devices']:self.assertEqual(d,old[d['id']])
 

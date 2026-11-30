@@ -116,7 +116,8 @@ def execute(drv,timeout_seconds=120):
     if type(timeout_seconds) is not int or not 1<=timeout_seconds<=300:raise PlatformError('Audit timeout must be 1..300 seconds')
     deadline=time.monotonic()+timeout_seconds
     raw=run(['nix','--extra-experimental-features','nix-command','derivation','show','--recursive',
-             '--offline','--store','daemon','--option','substituters','','--option','builders','',drv],timeout=timeout_seconds)
+             '--offline','--store','daemon','--option','substituters','','--option','builders','',drv],timeout=timeout_seconds,
+            output_limit=64*1024*1024)
     check_time(deadline)
     inventory=inputs(json_response(raw,'derivation graph'),drv,deadline)
     paths=sorted(set(inventory['sources']+inventory['derivations']+inventory['fixedOutputs']))

@@ -11,6 +11,10 @@ The first integrated target is Hybrid-test: SV1/SV2, PT1–PT4, LC1/LC2, BV, sol
 QD and two igniters, all local. Normal Hybrid uses its separate target and FSW
 ownership; test it afterwards. Liquid stays on its current mapping.
 
+For this hardware session use the [integrated coverage and exclusions](integrated-hardware-test.md)
+alongside the transfer/build/deploy sequence below. Starlink/EcoFlow activation and
+Liquid changes are excluded; optional device commissioning does not block core local operation.
+
 ## 1. Transfer and verify source — Mac / USB
 
 Prepare a fresh handoff on the **Mac**, from the committed `kaleb_branch` checkout:
@@ -31,6 +35,29 @@ directory is removed; an existing handoff is never overwritten.
 
 Copy the complete `return-handoff-<revision>` directory to the PC as
 `~/return-handoff`. On the **mini PC**, logged in as `ground-admin`:
+
+Older PC generations may not expose Git/Python on PATH even though their
+`crt-platform` closure contains them. The new candidate installs both. Before
+cloning on an older generation, reuse only already-installed closure tools:
+
+```sh
+store_closure=$(nix-store --query --requisites /run/current-system)
+for tool in git python3; do
+  if ! command -v "$tool" >/dev/null; then
+    for store_path in $store_closure; do
+      if [ -x "$store_path/bin/$tool" ]; then
+        export PATH="$store_path/bin:$PATH"
+        break
+      fi
+    done
+  fi
+  command -v "$tool"
+done
+```
+
+Stop if either tool is still absent; do not use a registry-based `nix shell` on
+the isolated LAN. No package is downloaded or built by the block above.
+Then:
 
 ```sh
 cd ~/return-handoff
@@ -118,8 +145,12 @@ successful offline build or retain inputs against GC. If the audit passes, use
 `./scripts/platform offline-pin --drv "$pc_drv" --dry-run` and then the same
 command without `--dry-run`; repeat for `"$board_drv"`. Keep each returned receipt
 and root in stable state storage. See [input pinning](offline-input-pins.md): this
-retains checked local inputs without realization, not a successful build result. If offline inputs are
-missing, stop and prepare them while online/on an admitted builder. The source
+retains checked local inputs without realization, not a successful build result. The full static inventory is conservative: missing transitive fetch sources can
+still be unnecessary when their downstream outputs are already built. An explicit
+local-store offline bootstrap below may be attempted to establish the actual
+artifact result; an audit exit 2 is not permission to claim retained inputs or a
+complete offline rebuild. If that build needs absent inputs, stop before
+activation and prepare/transfer them from an online machine. The source
 bundle alone cannot repair missing dependencies. Do not mark the worker validated
 or remove daemon admission controls to make a command pass.
 
@@ -201,7 +232,7 @@ not erase DATA or copy a private key as a workaround.
 - Check PT1–PT4, LC1, LC2 raw/voltage and validity. Verify IG1/IG2 output intent and
   continuity independently, plus QD release intent/continuity. Unavailable must
   differ from a valid false/zero; none of these prove ignition or mechanical QD
-  position. Check a fresh CSV header/row count and schema 3.
+  position. Check a fresh CSV header/row count and schema 4, including LC2_Scaled.
 - With the operator's test loads/plumbing made ready, test manual SV1/SV2, BV,
   MAV and QD through the unchanged confirmations. Use safe electrical fixtures
   for igniter output/continuity checks. No script in this handoff auto-actuates.
@@ -287,7 +318,7 @@ internal gaps are not proof of transport loss.
 Default unknown-address plugs must remain disabled. Once physical addresses/load
 mapping are supplied, follow [manual Shelly acceptance](shelly-controls.md):
 status first, then explicit per-device write opt-in and private authorization.
-No power request is automatic and Omada controls remain unimplemented.
+No power request is automatic; Omada controls require independently verified capabilities and mappings.
 
 
 ## Optional cache-only preparation for missing inputs
@@ -310,8 +341,7 @@ operation with WAN absent. This does not add Starlink-specific metrics or contro
 Leave `groundStation.ecoflow.enable` at its false default until developer-account
 and serial enrollment succeed. The Network card will show monitoring not
 configured. Later follow [EcoFlow enrollment](ecoflow-enrollment.md) for the
-private runtime credential file, explicit US/EU region and enablement. No EcoFlow
-output controls are present. Test WAN loss/recovery and reboot separately from
+private runtime credential file, explicit US/EU region and enablement. Conditional EcoFlow AC controls remain disabled pending enrollment and command-semantics verification. Test WAN loss/recovery and reboot separately from
 commanding; cloud receipt is not proof of device sample freshness.
 
 ## Online source preparation for later offline builds
@@ -385,8 +415,7 @@ physical wiring and do not enable PoE or bridge-radio controls.
 The read-only [EcoFlow card](ecoflow-enrollment.md) now also shows supported
 AC/12V output watts, reported enabled flags and a device time estimate from the
 same quota response. Compare with the actual app after enrollment; missing fields
-remain unknown. No bank control is implemented, and the estimate is not assured
-runtime. Test offline/stale clearing with the existing cloud-read acceptance.
+remain unknown. AC control remains gated; runtime units are not established and no minutes estimate is displayed. Test offline/stale clearing with the existing cloud-read acceptance.
 
 ## Integrated standalone Omada commissioning
 
