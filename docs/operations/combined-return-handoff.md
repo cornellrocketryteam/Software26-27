@@ -322,3 +322,10 @@ only when the terminal management route is ready. Preview makes no request;
 `--execute` sends a fixed read-only status query. Record model/firmware and compare
 filtered readings before any automatic terminal adapter is enabled. Generic WAN
 checks remain independent and no terminal controls are included.
+
+## Prepare a reviewed cleanup list
+
+Use [artifact cleanup inventory](artifact-cleanup-audit.md) to collect a bounded,
+metadata-only PC report with explicit current/recovery keep paths. All results
+remain unapproved for removal. Complete persistence/retention/offline acceptance
+and classify input caches/pending outputs before any later deletion or GC.

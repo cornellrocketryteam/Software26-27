@@ -472,3 +472,12 @@ missing fields are unknown and device identity/location are omitted. Host tests
 and cached Nix packaging evaluation passed; native packaging, real terminal,
 firmware reflection/schema and routing remain untested. Automatic collection,
 history/MQTT and Network card are still pending. See [probe guide](starlink-status-probe.md).
+
+## Follow-up: read-only artifact cleanup inventory
+
+The CLI now reports allowlisted transfer/build artifacts under explicit roots,
+logical/allocated bytes, partial-size markers and explicit keep labels. It reads
+no file contents, follows no store links and invokes no cleanup/Nix/Docker tools.
+Host tests and a real local reports scan passed. PC inventory, release/input/pending
+classification and final reviewed removal remain pending; no space was reclaimed
+by this addition. See [inventory guide](artifact-cleanup-audit.md).

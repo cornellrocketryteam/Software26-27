@@ -530,3 +530,12 @@ execute the packaged status-only query. Compare filtered metrics with the app.
 A route entry or generic WAN success is not terminal API acceptance. Native
 packaging and actual terminal/schema reads have not been tested. Keep automatic
 terminal polling off until the response and reachability are verified.
+
+### Artifact inventory before final cleanup
+
+After persistence/retention acceptance, run the read-only
+[cleanup inventory](artifact-cleanup-audit.md) against the PC home/return checkout
+with explicit keep paths for current and recovery artifacts. Save the JSON and
+check scan/size completeness. Cross-check pending publications and input pins;
+review each artifact's role before proposing removals. This command deletes
+nothing, does not query/change GC roots and does not establish reclaimable space.

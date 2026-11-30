@@ -229,3 +229,12 @@ no terminal controls, route changes or automatic polling. Host tests and cached
 package evaluation do not confirm our terminal schema or reachability. Native
 packaging, model/firmware/route checks and the collector/card remain pending. See
 [Starlink probe](starlink-status-probe.md).
+
+## Read-only artifact inventory — November 29
+
+`cleanup-audit` now inventories recognized project artifacts under explicit
+roots, with bounded metadata-only sizing and explicit keep labels. It follows no
+result links into the store, makes no Docker/Nix calls and authorizes no deletion.
+Host tests and a local reports scan passed; PC inventory, protected release/input
+verification and actual reviewed removal remain pending. See
+[artifact inventory](artifact-cleanup-audit.md).

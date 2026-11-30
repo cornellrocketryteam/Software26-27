@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from . import build, cache, deploy, deploy_ssh, offline_audit, offline_pins, offline_prepare, flake_inputs, flake_fetch, input_transfer
+from . import build, cache, deploy, deploy_ssh, offline_audit, offline_pins, offline_prepare, flake_inputs, flake_fetch, input_transfer, cleanup_audit
 from .builders import local_health, probe_station
 from .config import load_config, state_directory
 from .runtime import PlatformError
@@ -74,6 +74,11 @@ def parser():
     transfer.add_argument('--execute', action='store_true')
     transfer.add_argument('--pin', action='store_true')
     transfer.add_argument('--copy-timeout-seconds', type=int, default=600)
+    cleanup = commands.add_parser('cleanup-audit', help='metadata-only inventory of project artifacts; never removes files or runs GC')
+    cleanup.add_argument('--directory', type=Path, action='append', required=True)
+    cleanup.add_argument('--keep', type=Path, action='append', default=[])
+    cleanup.add_argument('--max-entries', type=int, default=30000)
+    cleanup.add_argument('--timeout-seconds', type=int, default=5)
     pin = commands.add_parser('offline-pin', help='retain freshly audited static inputs with a metadata-only GC root; never build')
     pin.add_argument('--drv', required=True)
     pin.add_argument('--dry-run', action='store_true', help='run read-only audit and report path count without creating roots/state')
@@ -92,7 +97,7 @@ def main(argv=None, *, repo=None):
     if args.command == 'build' and args.host == 'ground-station' and args.build_platform == 'aarch64-linux':
         cli.error('ground-station requires x86_64-linux')
     try:
-        config = {} if args.command in ('flake-inputs', 'flake-fetch', 'inputs-export', 'inputs-import') else load_config(args.config or state / 'config.json', explicit=args.config is not None)
+        config = {} if args.command in ('flake-inputs', 'flake-fetch', 'inputs-export', 'inputs-import', 'cleanup-audit') else load_config(args.config or state / 'config.json', explicit=args.config is not None)
         if args.command == 'build':
             result = build.execute(repo, state, config, args)
         elif args.command == 'deploy':
@@ -122,6 +127,9 @@ def main(argv=None, *, repo=None):
         elif args.command == 'inputs-import':
             result = input_transfer.import_inputs(state, args.directory, args.manifest_sha256, args.public_key,
                 execute=args.execute, pin=args.pin, timeout_seconds=args.copy_timeout_seconds)
+        elif args.command == 'cleanup-audit':
+            result = cleanup_audit.execute(args.directory, keep=args.keep,
+                max_entries=args.max_entries, timeout_seconds=args.timeout_seconds)
         elif args.command == 'offline-pin':
             result = offline_pins.execute(state, args.drv, dry_run=args.dry_run)
         elif args.command == 'offline-unpin':
@@ -158,6 +166,8 @@ def main(argv=None, *, repo=None):
         if args.command == 'flake-fetch' and args.execute and not result['prepared']:
             return 2
         if args.command == 'inputs-import' and args.execute and not result['prepared']:
+            return 2
+        if args.command == 'cleanup-audit' and not result['complete']:
             return 2
         return 0
     except (PlatformError, OSError, ValueError) as exc:
