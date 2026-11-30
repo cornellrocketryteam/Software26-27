@@ -119,7 +119,7 @@ the PC and SK-AM64B endpoints use Ethernet.
 
 | Port | Connection |
 | --- | --- |
-| 1 | SK-AM64B `.106`; board currently off |
+| 1 | SK-AM64B `.106`, powered through an operator-confirmed compatible PoE splitter; planned maintenance power-cycle port |
 | 2 | Not specified |
 | 3 | Not specified |
 | 4 | Not specified |
@@ -230,5 +230,9 @@ fields still need inspection; LAN ping must not be labeled as RSSI or RF quality
 
 No switch/AP/Shelly write adapter is activated by the display/camera update.
 The main/client bridge power paths and PoE capability/load mapping require the
-control-path precautions recorded above. The SK-AM64B Ethernet cable has not
-been established as a source of board power.
+control-path precautions recorded above. The operator confirms a compatible PoE splitter on fill switch 2
+(`192.168.1.108`), port 1, supplies board power. This is the planned maintenance
+power-cycle path. Board shutdown temporarily stops telemetry and commanding;
+the upstream switches and both bridges must remain powered so port power can
+be restored remotely. The current camera-only adapter still blocks this port
+until its separate control policy and actual PSE mapping are commissioned.

@@ -29,7 +29,7 @@ successful tests do not prove every newly committed change is running on the PC.
 | hybrid-test image with LC2 | Paired image target, firmware routing, LC2 raw/voltage, CSV and profile-aware UI/Grafana implemented and host-tested | Native OSPI builds and combined hardware acceptance |
 | Hybrid/Liquid/test UI and Grafana variants | Commanding runtime-profile routing and views implemented/tested with original styling; legacy Liquid retained | Normal Hybrid and Hybrid-test Grafana implemented/SQL tested; Liquid mapping and real combined deployment remain |
 | Starlink / WAN health | Generic TCP probes plus manual terminal probe and optional isolated terminal collector/Network card implemented; defaults off | Native package, real terminal model/schema, route, outage and reboot acceptance |
-| EcoFlow RIVER 2 Pro | Enrollment probe, isolated collector/card with optional AC/12V/USB-C/time readings and opt-in shared AC controls implemented; disabled by default | Account/model/REST verification, live readings and switching; independent USB-C control unresolved; no per-socket controls/meters |
+| EcoFlow RIVER 2 Pro | Enrollment probe, isolated collector/card with optional AC/12V/USB-C/time readings and opt-in shared AC controls implemented; disabled by default | Account/model/REST verification, live readings and switching; no USB-C or per-socket controls; board power cycling planned separately through `.108:1` PoE splitter |
 
 The [implementation checkpoint](implementation-status.md) records check scope and
 remaining native/VM/hardware validation. The [combined return checklist](ground-station-return-testing.md)

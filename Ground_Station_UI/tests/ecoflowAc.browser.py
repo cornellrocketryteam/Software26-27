@@ -51,7 +51,7 @@ with sync_playwright() as p:
         token.fill('fixture-ac-token-at-least-24')
         on=panel.get_by_role('button',name='Turn AC bank on',exact=True)
         expect(on).to_be_enabled()
-        expect(panel.get_by_text('USB-C · SK-AM64B: 18.0 W · Independent switching unavailable.',exact=True)).to_be_visible()
+        expect(panel.get_by_text('USB-C output: 18.0 W · Independent switching unavailable.',exact=True)).to_be_visible()
         on.click();page.get_by_role('button',name='Cancel',exact=True).click();assert writes==[]
         on.click();page.get_by_role('button',name='Confirm AC bank change',exact=True).click()
         expect(panel.get_by_role('status')).to_contain_text('outcome unknown')

@@ -64,7 +64,7 @@ export default function EcoflowStatusPanel() {
         <button className="border-2 border-black rounded-xl p-2" disabled={busy} onClick={()=>{setToken('');setPending(null);}}>Lock AC controls</button></div>
       <p>{status?.acControl?'Connected AC load: '+status.acControl.connectedLoad:'AC controls not configured; enrollment and capability verification required.'}</p>
     </div>
-    <p>USB-C · SK-AM64B: {reading(status?.usbCOutputWatts,' W')} · Independent switching unavailable.</p>
+    <p>USB-C output: {reading(status?.usbCOutputWatts,' W')} · Independent switching unavailable.</p>
     <p>Read-only cloud readings. Device sample time is unknown; these are not verified live readings or individual socket measurements.</p>
     <p>Bank state does not confirm power delivery. The device time estimate is not guaranteed runtime; 12V DC excludes USB outputs.</p>
     <p>Wi-Fi bridge power is never a controlled load. No 12V, USB-C or whole-station switch command is provided.</p>

@@ -105,7 +105,9 @@
           "connectedDevice": "fill-station",
           "poeCapable": true,
           "connectivityCritical": true,
-          "powerControlEnabled": false
+          "powerControlEnabled": false,
+          "poeSplitterCompatible": true,
+          "powerCyclePlanned": true
         },
         {
           "port": 2,

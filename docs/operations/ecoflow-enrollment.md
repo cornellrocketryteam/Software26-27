@@ -6,7 +6,7 @@ and Network page card are also implemented, disabled by default. Local commandin
 
 Both Wi-Fi bridges must remain powered: never expose their PoE ports or any shared supply feeding them as remote power controls. This also applies to Shelly plugs and the EcoFlow AC bank. A remotely switched bank must contain only its declared electronics loads, with no bridge or other network infrastructure attached. Software protection relies on accurate physical wiring and load mappings.
 
-The four AC load labels are FillStation0–3; supported control is one shared bank, not individual sockets. USB-C is labeled SK-AM64B and powers the board itself. A maintenance power cycle of that board is acceptable, including temporary loss of telemetry and commanding, but independent USB-C switching is not verified or implemented. Do not use whole-station shutdown or the 12V/car command as a substitute.
+The four AC load labels are FillStation0–3; supported control is one shared bank, not individual sockets. USB-C watts remain a generic optional reading. No USB-C or whole-station power command is provided.
 
 Before testing, enroll the station in an EcoFlow developer account and obtain its
 access key, secret key and serial. Confirm the account API region (US or EU).
@@ -176,5 +176,4 @@ Mocked browser validation covers labels, cancellation, the fixed AC route,
 unknown-outcome locking and mobile layout. Actual developer enrollment, REST
 compatibility, power switching and watt readings remain untested on hardware.
 USB-C monitoring uses the optional `pd.typec1Watts` field; absent data is shown
-as unavailable. USB-C maintenance power cycling remains a future capability
-pending an independently supported command and remote recovery check.
+as unavailable. Independent USB-C switching is outside the planned integration.

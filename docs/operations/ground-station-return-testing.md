@@ -592,11 +592,13 @@ work, not forcing an example profile. No hardware compatibility was established.
 ### EcoFlow AC candidate and bridge radio evidence
 
 Source `a8db0a2` adds disabled-by-default AC-bank controls for FillStation0–3 and
-USB-C watts labeled SK-AM64B. Follow the [enrollment guide](ecoflow-enrollment.md)
+generic USB-C watts. Follow the [enrollment guide](ecoflow-enrollment.md)
 for live account/REST verification before enabling any action. Host tests are
 not evidence of actual API support. Confirm physical exclusion of both Wi-Fi
 bridges and network infrastructure from every controlled bank/plug/PoE output.
-Independent USB-C cycling remains unsupported in this candidate.
+Board maintenance power cycling is planned through the confirmed compatible
+PoE splitter on `.108:1`; the current camera-only control path still blocks it.
+Verify its separate allowlist/confirmation and remote repower before use.
 
 For bridge metrics, collect the compact revision/SNMP/alignment evidence set at
 the end of [the standalone guide](standalone-omada-controls.md). A standalone

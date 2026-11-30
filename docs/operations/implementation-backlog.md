@@ -29,7 +29,11 @@ IPs: switches `.100`, `.107`, `.108`; bridges `.101`, `.109`, all on
 
 Only `.107` ports 1–3 are the planned camera-control targets after verification.
 Bridge ports `.100:1` and `.107:4` remain connectivity-critical. Port 5 uplinks
-are non-PoE. Do not infer SK-AM64B power control from its `.108:1` data connection.
+are non-PoE. The operator confirms a compatible PoE splitter powers SK-AM64B
+from `.108:1`; this is the planned board maintenance power-cycle path. Extend
+the current camera-only allowlist/API policy for that exact board port, with
+explicit confirmation and recovery checks, after switch/PSE commissioning.
+The existing implementation still refuses board-port writes.
 If a supported interface is absent, keep inventory-only rather than inventing
 endpoints or treating link disable as power off.
 
@@ -43,11 +47,9 @@ actual model/REST capability verification; these are activation inputs for the
 existing implementation, not unfinished AC source work.
 
 The four AC labels are FillStation0–3. Individual socket switching/metering is
-not provided. USB-C is labeled SK-AM64B and powers the board; the operator accepts
-a maintenance reboot interrupting telemetry. Independent USB-C switching remains
-an unresolved capability, with no verified command. Do not substitute 12V/car or
-whole-station shutdown. Neither bridge nor other network infrastructure may be
-on a controlled supply. Use [enrollment](ecoflow-enrollment.md).
+not provided. USB-C remains generic monitoring only, with no power-cycle work
+planned. Neither bridge nor other network infrastructure may be on a controlled
+supply. Use [enrollment](ecoflow-enrollment.md).
 
 ## 3. Liquid-specific operating UI/Grafana semantic mapping
 
