@@ -8,8 +8,9 @@ import subprocess
 import sys
 import threading
 import time
+from ecoflow_probe import METRIC_LIMITS, FLAGS
 
-FIELDS = ('batteryPercent', 'inputWatts', 'outputWatts')
+FIELDS = (*METRIC_LIMITS, *FLAGS)
 
 
 class Monitor:
@@ -29,7 +30,10 @@ class Monitor:
             if value['state'] == 'cloud-snapshot':
                 for key in FIELDS:
                     metric = value.get(key)
-                    maximum = 100 if key == 'batteryPercent' else 10000
+                    if key in FLAGS:
+                        if metric is not None and type(metric) is not bool:raise ValueError('Invalid output flag')
+                        continue
+                    maximum = METRIC_LIMITS[key]
                     if metric is not None and (type(metric) not in (int, float) or not math.isfinite(metric) or not 0 <= metric <= maximum):
                         raise ValueError('Invalid metric')
             value = {'state': value['state'], **{key: value.get(key) if value['state'] == 'cloud-snapshot' else None for key in FIELDS}}

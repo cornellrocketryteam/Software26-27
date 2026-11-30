@@ -29,7 +29,7 @@ successful tests do not prove every newly committed change is running on the PC.
 | hybrid-test image with LC2 | Paired image target, firmware routing, LC2 raw/voltage, CSV and profile-aware UI/Grafana implemented and host-tested | Native OSPI builds and combined hardware acceptance |
 | Hybrid/Liquid/test UI and Grafana variants | Commanding runtime-profile routing and views implemented/tested with original styling; legacy Liquid retained | Normal Hybrid and Hybrid-test Grafana implemented/SQL tested; Liquid mapping and real combined deployment remain |
 | Starlink / WAN health | Generic TCP probes plus manual terminal probe and optional isolated terminal collector/Network card implemented; defaults off | Native package, real terminal model/schema, route, outage and reboot acceptance |
-| EcoFlow RIVER 2 Pro | Manual enrollment probe, optional isolated read-only collector and Network card implemented; disabled by default; physical electronics only | Live account/device enrollment, model readings, WAN recovery/persistence; AC/DC-bank controls and individual socket control/metering unproven |
+| EcoFlow RIVER 2 Pro | Manual enrollment probe, optional isolated read-only collector/card with aggregate and optional AC/12V bank/time readings implemented; disabled by default; physical electronics only | Live account/device enrollment, model readings, WAN recovery/persistence; AC/DC-bank controls and individual socket control/metering unproven |
 
 The [implementation checkpoint](implementation-status.md) records check scope and
 remaining native/VM/hardware validation. The [combined return checklist](ground-station-return-testing.md)
@@ -270,3 +270,12 @@ Network cards. Default inventory stays disabled. API reads cannot query SNMP or
 refresh stale timestamps; Omada is excluded from the power-write path. Host,
 UI/build/lint, cached Nix and mocked browser checks passed. Actual hardware support
 and vendor PoE/radio integration remain separate. See [monitoring](omada-snmp-monitoring.md).
+
+## Optional EcoFlow output-bank/time readings — November 29
+
+The existing quota read now filters optional AC/12V output watts/enabled flags
+and a bounded device time estimate. Collector/card preserve unknown versus
+reported disabled/zero and clear fields on stale/failure/offline. This adds no
+cloud request or controls. Host, UI/build/lint, cached Nix and mocked browser
+checks passed; model-specific support/meaning remains unverified. See
+[EcoFlow readings](ecoflow-enrollment.md).

@@ -30,6 +30,7 @@ export default function EcoflowStatusPanel() {
     'cloud-snapshot': 'Cloud snapshot received', 'cloud-reports-offline': 'Cloud reports power station offline',
     stale: 'Cloud reads are stale', unavailable: 'Cloud read unavailable'};
   const reading = (value: number | null | undefined, unit: string) => display && value != null ? value.toFixed(1) + unit : 'Unavailable';
+  const bank=(value:boolean|null|undefined)=>display&&value!=null?value?'Reported enabled':'Reported disabled':'Unknown';
   return <div className="mb-4 bg-[#D9D9D9] border-[4px] border-black rounded-2xl p-4" aria-label="EcoFlow monitoring">
     <h2 className="text-2xl font-inter font-semibold">EcoFlow RIVER 2 Pro</h2>
     <p>{fresh && status ? labels[status.state] : error ? 'EcoFlow monitoring unavailable' : 'Loading power status…'}</p>
@@ -37,8 +38,12 @@ export default function EcoflowStatusPanel() {
       <p>Battery: {reading(status?.batteryPercent, '%')}</p>
       <p>Total input: {reading(status?.inputWatts, ' W')}</p>
       <p>Total output: {reading(status?.outputWatts, ' W')}</p>
+      <p>AC output: {reading(status?.acOutputWatts, ' W')} · {bank(status?.acOutputEnabled)}</p>
+      <p>12V DC output: {reading(status?.dc12vOutputWatts, ' W')} · {bank(status?.dc12vOutputEnabled)}</p>
+      <p>Device time estimate: {reading(status?.remainingMinutes, ' min')}</p>
     </div>
     <p>Read-only cloud readings. Device sample time is unknown; these are not verified live readings or individual socket measurements.</p>
+    <p>Bank state does not confirm power delivery. The device time estimate is not guaranteed runtime; 12V DC excludes USB outputs.</p>
     <p>Physical electronics only. Local commanding and networking operate independently.</p>
   </div>;
 }

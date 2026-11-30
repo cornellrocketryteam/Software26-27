@@ -55,7 +55,15 @@ class EcoflowProbeTests(unittest.TestCase):
         self.assertEqual(result['outputWatts'], 12)
 
     def test_missing_and_invalid_values_unknown(self):
-        self.assertEqual(m.metrics({'bms_bmsStatus.soc': True, 'pd.wattsInSum': float('nan'), 'pd.wattsOutSum': -1}), {'batteryPercent': None, 'inputWatts': None, 'outputWatts': None})
+        self.assertTrue(all(value is None for value in m.metrics({'bms_bmsStatus.soc': True, 'pd.wattsInSum': float('nan'), 'pd.wattsOutSum': -1}).values()))
+
+    def test_bank_metrics_and_remaining_time_are_optional_and_strict(self):
+        value=m.metrics({'inv.outputWatts':0,'pd.carWatts':12,'pd.remainTime':90,'mppt.cfgAcEnabled':0,'pd.carState':1})
+        self.assertEqual(value['acOutputWatts'],0);self.assertEqual(value['dc12vOutputWatts'],12)
+        self.assertEqual(value['remainingMinutes'],90);self.assertIs(value['acOutputEnabled'],False)
+        self.assertIs(value['dc12vOutputEnabled'],True)
+        value=m.metrics({'pd.remainTime':65535,'mppt.cfgAcEnabled':255,'pd.carState':'1'})
+        for key in ('remainingMinutes','acOutputEnabled','dc12vOutputEnabled'):self.assertIsNone(value[key])
 
     def test_unenrolled_refused(self):
         with self.assertRaises(m.ProbeError):

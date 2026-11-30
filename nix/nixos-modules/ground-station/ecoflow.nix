@@ -9,6 +9,8 @@ let
   disabled = builtins.toJSON {
     enabled = false; state = "disabled"; readOnly = true; deviceSampleTimeKnown = false;
     ageSeconds = null; batteryPercent = null; inputWatts = null; outputWatts = null;
+    acOutputWatts = null; dc12vOutputWatts = null; remainingMinutes = null;
+    acOutputEnabled = null; dc12vOutputEnabled = null;
   };
 in {
   options.groundStation.ecoflow = {

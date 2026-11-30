@@ -6,7 +6,7 @@ BASE = 'http://127.0.0.1:4173'
 CONFIG = {'schemaVersion':1,'fillStationWebSocketUrl':None,'grafanaUrl':'/grafana/','fieldMode':True,'map':{'tileUrl':'/tiles/{z}/{x}/{y}.png','tilesConfigured':False}}
 DEVICE = {'id':'plug','kind':'shelly','model':'Fixture plug','address':'192.168.1.120','connectedLoad':'Fixture lamp','state':'available','output':False,'metrics':{},'stale':False,'lastSuccessUnixMs':1,'canSetOutput':True}
 DATA = {'schemaVersion':1,'devices':[DEVICE],'powerWritesConfigured':True,'operatorAuthorizationRequired':True}
-VALUE = {'enabled':True,'state':'cloud-snapshot','readOnly':True,'deviceSampleTimeKnown':False,'ageSeconds':0,'batteryPercent':50,'inputWatts':0,'outputWatts':12}
+VALUE = {'enabled':True,'state':'cloud-snapshot','readOnly':True,'deviceSampleTimeKnown':False,'ageSeconds':0,'batteryPercent':50,'inputWatts':0,'outputWatts':12,'acOutputWatts':0,'dc12vOutputWatts':12,'remainingMinutes':90,'acOutputEnabled':False,'dc12vOutputEnabled':True}
 mode = {'value':'snapshot'}
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True, channel='chrome')
@@ -24,7 +24,7 @@ with sync_playwright() as p:
                 if mode['value'] == 'down': r.fulfill(status=503, body='unavailable'); return
                 value = dict(VALUE)
                 if mode['value'] != 'snapshot':
-                    value.update(state=mode['value'], batteryPercent=None, inputWatts=None, outputWatts=None)
+                    value.update(state=mode['value'], batteryPercent=None, inputWatts=None, outputWatts=None,acOutputWatts=None,dc12vOutputWatts=None,remainingMinutes=None,acOutputEnabled=None,dc12vOutputEnabled=None)
                     if mode['value'] == 'disabled': value['enabled'] = False
             else: r.continue_(); return
             r.fulfill(content_type='application/json', body=json.dumps(value))
@@ -35,12 +35,17 @@ with sync_playwright() as p:
         panel = page.get_by_label('EcoFlow monitoring', exact=True)
         expect(panel.get_by_text('Battery: 50.0%', exact=True)).to_be_visible()
         expect(panel.get_by_text('Total input: 0.0 W', exact=True)).to_be_visible()
+        expect(panel.get_by_text('AC output: 0.0 W · Reported disabled',exact=True)).to_be_visible()
+        expect(panel.get_by_text('12V DC output: 12.0 W · Reported enabled',exact=True)).to_be_visible()
+        expect(panel.get_by_text('Device time estimate: 90.0 min',exact=True)).to_be_visible()
+        assert panel.get_by_role('button').count()==0
         page.get_by_label('Operator token (this page only)').fill('fixture-operator-token-at-least-24')
         on = page.get_by_role('button', name='Turn on', exact=True)
         for state, label in [('stale','Cloud reads are stale'),('cloud-reports-offline','Cloud reports power station offline'),('down','EcoFlow monitoring unavailable'),('disabled','Monitoring not configured')]:
             mode['value'] = state
             expect(panel.get_by_text(label, exact=True)).to_be_visible()
             expect(panel.get_by_text('Battery: Unavailable', exact=True)).to_be_visible()
+            expect(panel.get_by_text('AC output: Unavailable · Unknown',exact=True)).to_be_visible()
             expect(on).to_be_enabled()
         mode['value'] = 'snapshot'
         expect(panel.get_by_text('Total output: 12.0 W', exact=True)).to_be_visible()

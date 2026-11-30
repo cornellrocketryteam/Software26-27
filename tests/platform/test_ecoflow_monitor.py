@@ -66,5 +66,12 @@ class MonitorTests(unittest.TestCase):
         self.assertNotIn('secretKey', self.monitor.snapshot())
         self.assertNotIn('sn', self.monitor.snapshot())
 
+    def test_optional_bank_flags_survive_and_clear_on_stale(self):
+        self.result.update(acOutputEnabled=False,dc12vOutputEnabled=True,remainingMinutes=60,acOutputWatts=0)
+        self.monitor.tick();value=self.monitor.snapshot()
+        self.assertIs(value['acOutputEnabled'],False);self.assertEqual(value['remainingMinutes'],60)
+        self.now=100;value=self.monitor.snapshot()
+        for key in ('acOutputEnabled','dc12vOutputEnabled','remainingMinutes','acOutputWatts'):self.assertIsNone(value[key])
+
 if __name__ == '__main__':
     unittest.main()

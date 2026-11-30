@@ -14,6 +14,9 @@ import urllib.request
 
 HOSTS = {'us': 'api.ecoflow.com', 'eu': 'api-e.ecoflow.com'}
 LIMIT = 1024 * 1024
+METRIC_LIMITS = {'batteryPercent':100,'inputWatts':10000,'outputWatts':10000,
+                 'acOutputWatts':10000,'dc12vOutputWatts':10000,'remainingMinutes':5000}
+FLAGS = ('acOutputEnabled','dc12vOutputEnabled')
 
 
 class ProbeError(Exception):
@@ -79,9 +82,15 @@ def metrics(data):
         ('batteryPercent', 'bms_bmsStatus.soc', 100),
         ('inputWatts', 'pd.wattsInSum', 10000),
         ('outputWatts', 'pd.wattsOutSum', 10000),
+        ('acOutputWatts', 'inv.outputWatts', 10000),
+        ('dc12vOutputWatts', 'pd.carWatts', 10000),
+        ('remainingMinutes', 'pd.remainTime', 5000),
     ):
         value = data.get(key)
         result[name] = value if type(value) in (int, float) and math.isfinite(value) and 0 <= value <= maximum else None
+    for name,key in (('acOutputEnabled','mppt.cfgAcEnabled'),('dc12vOutputEnabled','pd.carState')):
+        value=data.get(key)
+        result[name]=bool(value) if type(value) in (int,bool) and value in (0,1) else None
     return result
 
 

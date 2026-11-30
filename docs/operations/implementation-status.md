@@ -511,3 +511,13 @@ never query SNMP or manufacture freshness, and Omada cannot dispatch through
 Shelly's write path. Host/API, UI/build/lint, cached Nix and mocked browser checks
 passed. Native/device/firmware/index acceptance is pending; PoE/radio metrics and
 camera controls remain unimplemented. See [monitoring](omada-snmp-monitoring.md).
+
+## Follow-up: optional EcoFlow bank/time readings
+
+Existing quota polling now carries optional AC/12V output watts, reported bank
+enabled flags and a bounded minute estimate through the collector/API/card.
+No new cloud request or control endpoint exists. Unknown/off/zero are distinct;
+offline/failure/stale clears values, and older aggregate-only responses remain
+compatible. Host, UI/build/lint, cached Nix and mocked browser checks passed.
+Actual model/field semantics remain unverified; controls and per-socket functions
+remain unfinished/unproven. See [EcoFlow guide](ecoflow-enrollment.md).

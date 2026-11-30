@@ -29,16 +29,16 @@ are non-PoE. Do not infer SK-AM64B power control from its `.108:1` data connecti
 If a supported interface is absent, keep inventory-only rather than inventing
 endpoints or treating link disable as power off.
 
-## 2. EcoFlow supported output-bank controls and additional metrics
+## 2. EcoFlow supported output-bank controls
 
 Implemented foundation: developer-account enrollment probe, optional isolated
-read-only cloud collector and Network card for SOC and aggregate input/output.
-Still to implement, after capability confirmation: supported AC/DC bank status,
-explicit authenticated bank controls with load mapping, confirmation/read-back,
-unknown outcomes and no replay; optional additional readings exposed by the model.
-Do not promise individual outlet control or per-socket metering. Remaining-time
-estimates and bank-level watts are optional only when actual fields/meaning are
-confirmed, not replacements for aggregate readings.
+read-only cloud collector and Network card for SOC, aggregate input/output and
+optional reported AC/12V DC watts/enabled state plus a device time estimate. Those
+new optional fields follow community mappings and remain unverified on our model.
+Still to implement after capability/load confirmation: explicit authenticated
+bank controls with confirmation/read-back, unknown outcomes and no replay. Do not
+promise individual outlet control or per-socket metering. The device estimate is
+not guaranteed runtime, and 12V DC readings exclude USB outputs.
 
 Needed evidence: successful developer enrollment, account region, device serial,
 actual readable/control groups and which physical electronics each group powers.

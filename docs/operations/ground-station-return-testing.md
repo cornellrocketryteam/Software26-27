@@ -568,3 +568,12 @@ configuration without network, activate normally, compare cards and verify
 per-device failure/stale/recovery and reboot behavior. The shipped inventory
 remains disabled. No vendor PoE/radio metrics, physical port mapping or camera
 power controls have been established by the standard-SNMP implementation.
+
+### Optional EcoFlow bank/time fields
+
+After developer enrollment, compare available AC/12V output watts and reported
+bank-enabled flags with the app, including zero/off versus unknown. Check the
+device time estimate's units and charge/discharge/sentinel meaning before using
+it. Ensure cloud failure/stale/offline hides these fields. These are read-only
+community mappings, not verified live power delivery, per-socket metering or
+bank controls. Actual model semantics remain unverified.

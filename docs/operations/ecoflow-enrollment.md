@@ -98,3 +98,34 @@ Protocol and field references (community implementation, not a vendor support gu
 [RIVER 2 Pro fields](https://github.com/tolwi/hassio-ecoflow-cloud/blob/main/custom_components/ecoflow_cloud/devices/internal/river2_pro.py).
 The [official developer portal](https://developer.ecoflow.com/us/document/introduction)
 requires JavaScript; its model/account support must be checked during enrollment.
+
+## Optional output-bank readings and time estimate
+
+The existing quota GET now also filters these optional fields from the community
+RIVER 2 Pro mapping; it sends no additional cloud request or write:
+
+| Card/API field | Quota key | Interpretation |
+| --- | --- | --- |
+| AC output watts | `inv.outputWatts` | Reported AC-bank output, not individual sockets |
+| 12V DC output watts | `pd.carWatts` | Reported car/12V output; excludes USB |
+| AC reported enabled | `mppt.cfgAcEnabled` | Explicit boolean or integer 0/1 only |
+| 12V DC reported enabled | `pd.carState` | Explicit boolean or integer 0/1 only |
+| Device time estimate, minutes | `pd.remainTime` | Device estimate; not guaranteed discharge runtime |
+
+Missing, malformed and unsupported values stay unknown. Numeric time values
+outside 0–5000 minutes are rejected as unknown instead of transformed to zero;
+that conservative bound follows the community duration implementation, not an
+official hardware guarantee. Reported zero is preserved and must not be read as
+proof of an empty battery. Enabled/off state is not inferred from watts and does
+not prove power delivery. Estimate charge/discharge semantics and zero/sentinel
+behavior still need comparison with the actual device/app.
+
+The collector and Network card clear all bank readings/flags and time estimates
+on offline, failed or stale reads. An older collector that omits these fields
+continues to show the existing aggregate readings while the optional fields show
+unknown. Disabled mode returns nulls and starts no service or cloud traffic.
+No controls are implemented. Actual account/model support remains unverified;
+compare each available field with the app after enrollment before relying on it.
+
+Additional source references: [RIVER 2 Pro bank keys](https://github.com/tolwi/hassio-ecoflow-cloud/blob/main/custom_components/ecoflow_cloud/devices/internal/river2_pro.py),
+[duration sensor units/filter](https://github.com/tolwi/hassio-ecoflow-cloud/blob/main/custom_components/ecoflow_cloud/sensor.py).

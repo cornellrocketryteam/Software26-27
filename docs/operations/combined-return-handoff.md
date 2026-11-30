@@ -363,3 +363,11 @@ After supported firmware/community/index checks, the
 Validate first with `--check-config`, then use normal PC activation. Default
 entries remain disabled. System/interface readings are distinct from recorded
 physical wiring and do not enable PoE or bridge-radio controls.
+
+## EcoFlow optional bank/time comparison
+
+The read-only [EcoFlow card](ecoflow-enrollment.md) now also shows supported
+AC/12V output watts, reported enabled flags and a device time estimate from the
+same quota response. Compare with the actual app after enrollment; missing fields
+remain unknown. No bank control is implemented, and the estimate is not assured
+runtime. Test offline/stale clearing with the existing cloud-read acceptance.
