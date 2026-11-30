@@ -19,21 +19,26 @@ successful tests do not prove every newly committed change is running on the PC.
 | Independent SSH | Shared contributor keys configured, including Kaleb; local board-key setup and per-role worker/publication identities implemented | PC-owned deployment-key enrollment, real role authentication and reboot checks |
 | Explicit FIT deployment CLI | Manifest/hash/partition checks and attempt records implemented; fake-transport tests pass | Real manifest-based deployment through enrolled PC identity |
 | Reduced GitHub image CI / FlakeHub dependencies | Repo inputs use GitHub pins; image workflow is manual OSPI-only with no FlakeHub cache action | Run revised workflow; verify offline input preparation and local tool dependencies |
-| Cleanup | Some superseded local artifacts removed; no broad data/store purge | Final PC cleanup/GC only after persistence and retained-release acceptance |
-| Network page and inventory | Status UI/backend and manual Shelly controls implemented and host/browser-tested; Omada remains read-only | Deploy latest PC candidate |
+| Offline input preparation / portable transfer | Locked-source fetch, static cache preparation, explicit pins and local file-cache export/import implemented and host-tested | Full-size signed transfers, retention/reboot and actual offline evaluation/build acceptance |
+| Cleanup | Read-only artifact audit implemented/tested; some superseded local artifacts removed | PC inventory and reviewed removals; any scheduled GC only after persistence and retained-release acceptance |
+| Network page and inventory | Status UI/backend and manual Shelly controls implemented and host/browser-tested; Omada shows recorded inventory only | Deploy latest PC candidate; actual Omada metrics/control adapter still needed |
 | Omada switches / wireless bridges | IPs/wiring recorded; no real management adapter yet | Firmware/API inspection, metrics, then reviewed camera-port power controls |
 | Shelly plugs | Local RPC backend and manual control UI implemented/tested; two entries intentionally disabled | Addresses, identities/load mapping and real on/off/read-back acceptance |
 | Three operating-profile definitions | Definitions, opt-in compiler and runtime sensor/FSW policy implemented and host-tested | Native build and physical acceptance; Liquid mapping; saved base wiring retained |
-| MQTT source timestamps, ordering and deduplication | Producer metadata plus SQL storage/deduplication and explicit session query interface implemented and host/PostgreSQL-tested; arrival partition retained | Timescale/EMQX acceptance, physical LAN clock validation, operator selection/browser acceptance and source-time chart integration |
+| MQTT source timestamps, ordering and deduplication | Producer metadata, SQL storage/deduplication, explicit sessions and profile source-time charts implemented and host/PostgreSQL-tested; arrival partition retained | Timescale/EMQX acceptance, physical LAN clock validation and deployed session/chart acceptance |
 | hybrid-test image with LC2 | Paired image target, firmware routing, LC2 raw/voltage, CSV and profile-aware UI/Grafana implemented and host-tested | Native OSPI builds and combined hardware acceptance |
 | Hybrid/Liquid/test UI and Grafana variants | Commanding runtime-profile routing and views implemented/tested with original styling; legacy Liquid retained | Normal Hybrid and Hybrid-test Grafana implemented/SQL tested; Liquid mapping and real combined deployment remain |
-| Starlink / WAN health | Optional generic TCP-probe backend/card implemented; terminal integration researched | Terminal identification and adapter; actual route/metrics/outage acceptance |
+| Starlink / WAN health | Optional generic TCP-probe backend/card and manual read-only terminal-status probe implemented | Automatic terminal collector/card; native package, terminal model/schema, route and outage acceptance |
 | EcoFlow RIVER 2 Pro | Manual enrollment probe, optional isolated read-only collector and Network card implemented; disabled by default; physical electronics only | Live account/device enrollment, model readings, WAN recovery/persistence; AC/DC-bank controls and individual socket control/metering unproven |
 
 The [implementation checkpoint](implementation-status.md) records check scope and
 remaining native/VM/hardware validation. The [combined return checklist](ground-station-return-testing.md)
 collects the later hardware session. The [profile definition guide](../../fill-station/docs/OPERATING_PROFILES.md)
 explains the new foundation and its explicit limits. Planning/research remain local.
+
+For only work that still needs implementation or a capability decision, see
+[the active implementation backlog](implementation-backlog.md). Completed-source
+features that merely await deployment/testing are excluded from that shorter list.
 
 LAN time is now implemented and module-tested; native/image/physical acceptance
 is pending. See [LAN time](lan-time.md). No latest candidate has been deployed.
