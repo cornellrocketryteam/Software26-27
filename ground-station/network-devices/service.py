@@ -10,6 +10,7 @@ import time
 from urllib.parse import urlsplit
 from shelly import ShellyDevice, UnknownOutcome
 from wan import WanMonitor, disabled_status
+from omada_monitor import OmadaMonitor
 
 ID=re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z')
 
@@ -19,7 +20,7 @@ class DeviceBusy(Exception):
 
 
 class DeviceRegistry:
-    def __init__(self, inventory, *, credentials=None, adapter_factory=None, clock=time.monotonic):
+    def __init__(self, inventory, *, credentials=None, adapter_factory=None, omada_factory=None, clock=time.monotonic):
         if not isinstance(inventory,dict) or inventory.get('schemaVersion')!=1 or not isinstance(inventory.get('devices'),list):
             raise ValueError('Invalid inventory schema')
         self.clock=clock;self.devices={};self.adapters={};self.cached={};self.locks={}
@@ -40,11 +41,15 @@ class DeviceRegistry:
                 if not isinstance(auth,dict) or set(auth)-{'username','password'}:raise ValueError('Invalid device credential fields')
                 if any(not isinstance(v,str) for v in auth.values()):raise ValueError('Invalid credential value')
                 self.adapters[name]=factory(device,auth)
+            elif device['kind'] in ('omada-switch','omada-bridge'):
+                if type(device.get('adapterEnabled',False)) is not bool:raise ValueError('Invalid adapter enabled flag')
+                if device.get('adapterEnabled') is True:
+                    self.adapters[name]=(omada_factory or (lambda d,a:OmadaMonitor(d,a,clock=clock)))(device,credentials.get(name,{}))
 
     def can_write(self,name):
         device=self.devices[name]
         load=device.get('connectedLoad')
-        return name in self.adapters and device.get('powerControlEnabled') is True and isinstance(load,str) and bool(load.strip())
+        return device['kind']=='shelly' and name in self.adapters and device.get('powerControlEnabled') is True and isinstance(load,str) and bool(load.strip())
 
     def _public(self,name,status):
         device=self.devices[name]
@@ -60,6 +65,8 @@ class DeviceRegistry:
         if name not in self.adapters:
             state='not_configured' if self.devices[name]['kind']=='shelly' else 'inspection_pending'
             return self._public(name,{'state':state,'output':None,'metrics':{},'stale':True,'lastSuccessUnixMs':None})
+        if self.devices[name]['kind']!='shelly':
+            return self._public(name,self.adapters[name].status())
         with self.locks[name]:
             now=self.clock();cached=self.cached.get(name)
             if cached is None or now-cached['checked']>=2:
@@ -164,14 +171,19 @@ def main(argv=None):
     except (ValueError,OSError):
         parser.exit(1,'Invalid network-device configuration; check inventory and runtime credential file\n')
     if args.check_config:
-        print(json.dumps({'valid':True,'deviceIds':list(registry.devices),'powerWritesEnabled':bool(token),'wanEnabled':monitor is not None}));return 0
+        print(json.dumps({'valid':True,'deviceIds':list(registry.devices),'powerWritesEnabled':bool(token),'wanEnabled':monitor is not None,
+                          'omadaSnmpDeviceIds':[name for name in registry.adapters if registry.devices[name]['kind']!='shelly']}));return 0
     server=ThreadingHTTPServer(('127.0.0.1',args.port),handler_for(registry,operator_token=token,wan_monitor=monitor))
     server.daemon_threads=True
     try:
         if monitor:monitor.start()
+        for name,adapter in registry.adapters.items():
+            if registry.devices[name]['kind']!='shelly':adapter.start()
         server.serve_forever()
     finally:
         if monitor:monitor.stop()
+        for name,adapter in registry.adapters.items():
+            if registry.devices[name]['kind']!='shelly':adapter.stop()
         server.server_close()
     return 0
 

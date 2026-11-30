@@ -501,3 +501,13 @@ wire-fixture, file-mode and mocked transport tests passed; cached Linux package
 evaluation passed. Actual revision/firmware support, native build, port mappings,
 live PoE and radio metrics remain unverified/unimplemented. See
 [SNMP capability guide](omada-snmp-probe.md).
+
+## Follow-up: opt-in cached Omada standard-SNMP readings
+
+Background per-device GET collection, cached API and existing-card system/interface
+tables now supersede manual-probe-only status. Explicit inventory fields and
+private communities are required; shipped entries remain disabled. HTTP reads
+never query SNMP or manufacture freshness, and Omada cannot dispatch through
+Shelly's write path. Host/API, UI/build/lint, cached Nix and mocked browser checks
+passed. Native/device/firmware/index acceptance is pending; PoE/radio metrics and
+camera controls remain unimplemented. See [monitoring](omada-snmp-monitoring.md).

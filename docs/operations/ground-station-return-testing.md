@@ -559,3 +559,12 @@ web credentials are an SNMP community or upgrade firmware blindly. Compare
 system/interface results with management UI and verify index-to-port mapping.
 This is not a PoE/radio adapter; all power writes remain disabled. Native package,
 live SNMP and installed-firmware support are still unverified.
+
+### Optional cached Omada system/interface readings
+
+After manual capability/index verification, follow [SNMP monitoring](omada-snmp-monitoring.md)
+to explicitly enable selected inventory entries and runtime communities. Check
+configuration without network, activate normally, compare cards and verify
+per-device failure/stale/recovery and reboot behavior. The shipped inventory
+remains disabled. No vendor PoE/radio metrics, physical port mapping or camera
+power controls have been established by the standard-SNMP implementation.

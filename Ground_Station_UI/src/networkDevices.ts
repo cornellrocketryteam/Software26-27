@@ -1,3 +1,5 @@
+import {parseOmadaStatus} from './omadaStatus.ts';
+import type {OmadaStatus} from './omadaStatus.ts';
 export type NetworkPort = {
   port: number; connectedDevice: string | null; poeCapable: boolean;
   connectivityCritical: boolean; powerControlEnabled: boolean;
@@ -7,7 +9,7 @@ export type NetworkDevice = {
   address: string | null; connectedLoad?: string | null;
   state: 'not_configured' | 'inspection_pending' | 'available' | 'unavailable' | 'unknown';
   output: boolean | null; metrics: Record<string, number>; stale: boolean;
-  lastSuccessUnixMs: number | null; canSetOutput: boolean; ports?: NetworkPort[];
+  lastSuccessUnixMs: number | null; canSetOutput: boolean; ports?: NetworkPort[]; snmp?: OmadaStatus;
 };
 export type NetworkSnapshot = {
   schemaVersion: 1; devices: NetworkDevice[]; powerWritesConfigured: boolean;
@@ -58,7 +60,7 @@ export function parseNetworkSnapshot(value: unknown): NetworkSnapshot {
       connectedLoad: d.connectedLoad === undefined ? undefined : nullableText(d.connectedLoad),
       state: d.state as NetworkDevice['state'], output: d.output === null ? null : bool(d.output), metrics,
       stale: bool(d.stale), lastSuccessUnixMs: d.lastSuccessUnixMs as number | null,
-      canSetOutput: bool(d.canSetOutput), ports};
+      canSetOutput: bool(d.canSetOutput), ports, snmp:d.snmp===undefined?undefined:parseOmadaStatus(d.snmp)};
   });
   return {schemaVersion: 1, devices, powerWritesConfigured: bool(raw.powerWritesConfigured),
     operatorAuthorizationRequired: bool(raw.operatorAuthorizationRequired)};

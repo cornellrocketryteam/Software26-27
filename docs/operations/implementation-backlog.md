@@ -6,17 +6,15 @@ entries. The [feature status](feature-status.md) retains the broader picture;
 [combined return testing](ground-station-return-testing.md) retains acceptance
 steps. Source implementation does not imply that anything new is running on the PC.
 
-## 1. Real Omada management adapters and camera PoE controls
+## 1. Omada vendor metrics and camera PoE controls
 
-Implemented foundation: addresses/port wiring, static inventory, status API/card
-infrastructure, bounded HTTP inspection and a manual inventory-bound SNMPv2c
-GET probe for standard system/explicit-interface fields. See
-[SNMP capability probe](omada-snmp-probe.md). Its support on installed hardware
-is unverified; it is not a polling/UI adapter or PoE control. Still
-to implement: authenticated model/firmware-specific link/PoE reads for ES205GP,
-bridge association/signal/rate/uptime metrics where supported, then explicit
-camera-port power operations with confirmation, read-back and no automatic retry
-for an unknown outcome. A reachable login page is not a verified management API.
+Implemented foundation: addresses/port wiring, HTTP/manual SNMP probes and an
+optional cached SNMPv2c collector with standard system/explicit IF-MIB readings
+on existing Network cards. See [SNMP monitoring](omada-snmp-monitoring.md).
+Still to implement: model/firmware-compatible PoE reads, bridge association/
+signal/rate metrics where supported, and camera-port power operations with
+confirmation, read-back and no replay for unknown outcomes. No physical port
+mapping or installed-firmware support is inferred from standard SNMP readings.
 
 Needed evidence: installed hardware/firmware versions, standalone versus
 controller management, available documented interface, and actual read responses.

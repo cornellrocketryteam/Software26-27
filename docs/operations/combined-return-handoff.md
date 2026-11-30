@@ -355,3 +355,11 @@ After recording actual model/revision/firmware, use the
 community is configured. Preview makes no request; explicit execution performs
 one standard GET. It does not configure SNMP, upgrade firmware or enable PoE
 writes. Record verified interface mappings for the later management adapter.
+
+## Optional standard-SNMP Omada cards
+
+After supported firmware/community/index checks, the
+[cached SNMP adapter](omada-snmp-monitoring.md) can be enabled per inventory device.
+Validate first with `--check-config`, then use normal PC activation. Default
+entries remain disabled. System/interface readings are distinct from recorded
+physical wiring and do not enable PoE or bridge-radio controls.

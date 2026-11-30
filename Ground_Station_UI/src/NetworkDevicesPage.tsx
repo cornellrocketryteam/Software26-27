@@ -4,6 +4,7 @@ import crtLogo from './assets/CRT_LOGO.png';
 import WanStatusPanel from './WanStatusPanel';
 import EcoflowStatusPanel from './EcoflowStatusPanel';
 import StarlinkStatusPanel from './StarlinkStatusPanel';
+import OmadaReadings from './OmadaReadings';
 import {canControlPower, parseNetworkSnapshot, parsePowerReply} from './networkDevices';
 import type {NetworkSnapshot} from './networkDevices';
 
@@ -145,7 +146,7 @@ export default function NetworkDevicesPage() {
                   Turn {on ? 'on' : 'off'}
                 </button>)}</div>
                 {Object.entries(metrics).map(([key, [label, unit]]) => <p key={key}>{label}: {current && device.metrics[key] !== undefined ? `${device.metrics[key]} ${unit}` : 'Unavailable'}</p>)}
-              </> : <p>Live metrics are pending management-interface inspection.</p>}
+              </> : device.snmp ? <OmadaReadings status={device.snmp} current={current} /> : <p>Live metrics are pending management-interface inspection.</p>}
               {device.ports && <div className="overflow-x-auto mt-3"><table className="w-full text-left">
                 <caption className="text-left font-semibold mb-2">Recorded port wiring · not live port state</caption>
                 <thead><tr><th className="pr-3">Port</th><th className="pr-3">Connection</th><th>Capability</th></tr></thead>

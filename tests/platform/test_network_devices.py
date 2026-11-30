@@ -38,6 +38,17 @@ class NetworkTests(unittest.TestCase):
         self.assertTrue(all(row['state'] in ('not_configured','inspection_pending') for row in rows))
         self.assertTrue(all(row['output'] is None for row in rows))
 
+    def test_omada_cached_status_cannot_enable_power_or_invent_freshness(self):
+        from unittest.mock import Mock
+        device={'id':'switch','kind':'omada-switch','model':'fixture','address':'192.168.1.107',
+                'adapterEnabled':True,'snmp':{'version':'2c'},'powerControlEnabled':True,'connectedLoad':'Never enable'}
+        adapter=Mock();adapter.status.return_value={'state':'available','output':None,'metrics':{},'stale':True,'lastSuccessUnixMs':1}
+        registry=self.module.DeviceRegistry({'schemaVersion':1,'devices':[device]},credentials={'switch':{'community':'fixture'}},omada_factory=lambda d,c:adapter)
+        row=registry.read('switch');self.assertTrue(row['stale']);self.assertEqual(row['lastSuccessUnixMs'],1)
+        self.assertFalse(row['canSetOutput'])
+        with self.assertRaises(ValueError):registry.set_output('switch',True)
+        adapter.set_output.assert_not_called()
+
     def test_writes_require_explicit_opt_in_and_load_mapping(self):
         registry=self.fixture()
         registry.devices['plug'].pop('powerControlEnabled')
