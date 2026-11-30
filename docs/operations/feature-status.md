@@ -220,3 +220,12 @@ bundle. Host tests and a tiny real local-cache/empty-store fixture passed. Full-
 media, signed ordinary-output acceptance, GC/reboot and actual offline builds remain
 untested. A real local-cache check rejected an unsigned ordinary output. See
 [portable inputs](portable-inputs.md).
+
+## Manual Starlink terminal status probe — November 29
+
+The network tools now package `crt-probe-starlink`, an explicit preview-by-default
+local gRPC status query with time/output limits and filtered metrics. It offers
+no terminal controls, route changes or automatic polling. Host tests and cached
+package evaluation do not confirm our terminal schema or reachability. Native
+packaging, model/firmware/route checks and the collector/card remain pending. See
+[Starlink probe](starlink-status-probe.md).

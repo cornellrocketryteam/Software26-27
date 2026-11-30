@@ -463,3 +463,12 @@ inventory before optional pinning. Locked evaluation source pins can use a secon
 metadata-input bundle. Host tests and tiny real local Nix round-trip/empty-store
 payload checks passed; full-sized USB, ordinary signed-output acceptance, GC/reboot
 and full offline builds remain unverified. See [portable inputs](portable-inputs.md).
+
+## Follow-up: manual Starlink terminal status probe
+
+A fixed read-only local Device/Handle getStatus query is packaged, preview by
+default, with no controls or route changes. Responses are bounded and filtered;
+missing fields are unknown and device identity/location are omitted. Host tests
+and cached Nix packaging evaluation passed; native packaging, real terminal,
+firmware reflection/schema and routing remain untested. Automatic collection,
+history/MQTT and Network card are still pending. See [probe guide](starlink-status-probe.md).

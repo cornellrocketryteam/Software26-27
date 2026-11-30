@@ -314,3 +314,11 @@ locked-source metadata as separate local file caches. Record manifest digests on
 the source machine, copy full directories to USB, and import explicitly on the PC
 with intended public signing keys. Require prepared/retained receipts, then run
 the actual offline evaluation/build gate. These imports do not activate any system.
+
+## Optional Starlink terminal status check
+
+After native package activation, use the [manual status probe](starlink-status-probe.md)
+only when the terminal management route is ready. Preview makes no request;
+`--execute` sends a fixed read-only status query. Record model/firmware and compare
+filtered readings before any automatic terminal adapter is enabled. Generic WAN
+checks remain independent and no terminal controls are included.

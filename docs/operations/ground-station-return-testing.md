@@ -521,3 +521,12 @@ Require prepared/retained receipts for both and recheck the checkout's flake inp
 Test actual offline evaluation/builds separately. A tiny local unsigned-output
 rejection check passed; full-size transfers, intended signing-key acceptance,
 GC/reboot persistence and image builds are not yet accepted by this path.
+
+### Starlink local status preparation
+
+When the terminal is available, follow [Starlink probe](starlink-status-probe.md):
+record model/firmware, check `ip route get 192.168.100.1`, preview, then explicitly
+execute the packaged status-only query. Compare filtered metrics with the app.
+A route entry or generic WAN success is not terminal API acceptance. Native
+packaging and actual terminal/schema reads have not been tested. Keep automatic
+terminal polling off until the response and reachability are verified.
