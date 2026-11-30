@@ -197,3 +197,33 @@ Then enroll additional camera ports. Keep recovery access and do not use bridge
 power cuts to simulate faults. If the installed agent lacks the standard PSE
 objects or writable capability, keep controls off and pursue its actual standalone
 web interface; this code deliberately does not guess that interface.
+
+## EAP215 radio evidence to collect
+
+TP-Link's [standalone antenna-alignment guide](https://support.omadanetworks.com/my/document/48781/?app=web)
+shows a direct-IP web path: **Bridge Network → Bridge APs List → Align**.
+It displays current RSSI for both bridge ends and separate antenna-chain values.
+This establishes a manual readout, not a published polling API or a verified
+SNMP mapping. Do not label either antenna chain as the opposite bridge end.
+The [product support page](https://support.omadanetworks.com/us/product/eap215-bridge-kit/v2/?resourceType=download)
+is revision-specific; select the installed revision before using its downloads.
+
+At the next hardware session, record this small evidence set for both
+`ground-bridge` (.101) and `fill-bridge` (.109):
+
+1. Exact model, hardware revision, region and full firmware version from the
+   label/status page. Record each end independently.
+2. Whether SNMP is available/enabled, supported versions and any downloadable
+   MIB offered for that exact revision. Keep communities/passwords private.
+3. Run the existing read-only SNMP probe for each end if compatible SNMPv2c
+   access is already configured; retain its sanitized object ID/description.
+4. Record the labels and units shown in the bridge list/alignment page, including
+   whether RSSI is one current value per end or separate antenna-chain values.
+   Do not change alignment, channels, pairing, radio settings or power.
+
+Those facts determine whether to fill the existing explicit OID profile or
+implement a firmware-specific read-only web adapter. Public material reviewed
+here did not establish the required radio OIDs or a supported HTTP endpoint.
+No model-specific radio adapter is claimed complete. Unsupported readings stay
+unavailable; generic reachability/RTT must not be substituted for RF quality.
+Both bridge power paths remain excluded from every remote power command.

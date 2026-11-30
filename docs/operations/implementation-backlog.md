@@ -35,22 +35,19 @@ endpoints or treating link disable as power off.
 
 ## 2. EcoFlow supported output-bank controls
 
-Implemented foundation: developer-account enrollment probe, optional isolated
-read-only cloud collector and Network card for SOC, aggregate input/output and
-optional reported AC/12V DC watts/enabled state plus a device time estimate. Those
-new optional fields follow community mappings and remain unverified on our model.
-Still to implement after capability/load confirmation: explicit authenticated
-bank controls with confirmation/read-back, unknown outcomes and no replay. Do not
-promise individual outlet control or per-socket metering. The device estimate is
-not guaranteed runtime, and 12V DC readings exclude USB outputs.
+Implemented: developer enrollment probe, optional isolated cloud collector,
+aggregate/AC/12V/USB-C readings, authenticated shared AC-bank confirmation and
+read-back, binding checks, unknown outcomes with no automatic replay, and bridge
+power exclusions. Source commit `a8db0a2` remains disabled pending enrollment and
+actual model/REST capability verification; these are activation inputs for the
+existing implementation, not unfinished AC source work.
 
-Needed evidence: successful developer enrollment, account region, device serial,
-actual readable/control groups and which physical electronics each group powers.
-Use [enrollment](ecoflow-enrollment.md); keep access/secret keys in private runtime
-files, not chat/repository/Nix store. Both the PC and power station need internet
-for this cloud path. Neither computer nor networking is powered by the controlled
-outputs. If the account/model cannot enroll or support the intended action,
-defer/drop that action rather than build an undocumented login workaround.
+The four AC labels are FillStation0–3. Individual socket switching/metering is
+not provided. USB-C is labeled SK-AM64B and powers the board; the operator accepts
+a maintenance reboot interrupting telemetry. Independent USB-C switching remains
+an unresolved capability, with no verified command. Do not substitute 12V/car or
+whole-station shutdown. Neither bridge nor other network infrastructure may be
+on a controlled supply. Use [enrollment](ecoflow-enrollment.md).
 
 ## 3. Liquid-specific operating UI/Grafana semantic mapping
 
