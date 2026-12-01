@@ -182,6 +182,10 @@ in
               GF_SERVER_HTTP_PORT = "3000";
               GF_SERVER_ROOT_URL = if rootUrl == null then "http://localhost:${toString config.groundStation.network.webPort}/grafana/" else rootUrl;
               GF_SERVER_SERVE_FROM_SUB_PATH = "true";
+              GF_LIVE_ALLOWED_ORIGINS = lib.concatStringsSep "," [
+                "http://127.0.0.1:${toString config.groundStation.network.webPort}"
+                "http://localhost:${toString config.groundStation.network.webPort}"
+              ];
               GF_SECURITY_ALLOW_EMBEDDING = "true";
               GF_SECURITY_DISABLE_GRAVATAR = "true";
               GF_AUTH_ANONYMOUS_ENABLED = "true";

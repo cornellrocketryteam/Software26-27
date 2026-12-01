@@ -61,6 +61,10 @@ let
   ordering = lib.toposort (a: b:
     builtins.elem a (unit b).after || builtins.elem b (unit a).before) unitNames;
   checks = {
+    kioskLiveOrigins = (c.ground-grafana.environment.GF_LIVE_ALLOWED_ORIGINS or "")
+      == "http://127.0.0.1:8080,http://localhost:8080"
+      && lan.virtualisation.oci-containers.containers.ground-grafana.environment.GF_SERVER_ROOT_URL
+        == "http://station.test:8080/grafana/";
     boundedArchiveRetries = lib.all (name:
       lib.hasInfix "copy --retry-times 3 --retry-delay 5s" enabled.system.build.groundTelemetryImages.${name}.buildCommand
     ) names;
