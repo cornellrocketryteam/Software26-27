@@ -91,6 +91,23 @@ class NetworkTests(unittest.TestCase):
             with self.assertRaises(ValueError):registry.set_port_power('fill-poe-2',1,False,'a'*64)
         adapter.set_port_power.assert_not_called()
 
+    def test_systemd_root_owned_read_only_credential_permissions(self):
+        import stat
+        from types import SimpleNamespace
+        check=self.module.credential_file_allowed
+        directory=Path('/run/credentials/ground-network-devices.service')
+        for mode in (0o400,0o440):
+            info=SimpleNamespace(st_mode=stat.S_IFREG|mode,st_uid=0)
+            self.assertTrue(check(info,directory/'devices',euid=61816,credential_directory=directory))
+            self.assertFalse(check(info,directory/'devices',euid=61816,credential_directory=None))
+            self.assertFalse(check(info,Path('/tmp/devices'),euid=61816,credential_directory=Path('/tmp')))
+            self.assertFalse(check(info,directory/'devices',euid=61816,credential_directory=Path('/run/credentials/other.service')))
+        for mode in (0o444,0o640,0o460):
+            info=SimpleNamespace(st_mode=stat.S_IFREG|mode,st_uid=0)
+            self.assertFalse(check(info,directory/'devices',euid=61816,credential_directory=directory))
+        info=SimpleNamespace(st_mode=stat.S_IFREG|0o440,st_uid=1000)
+        self.assertFalse(check(info,directory/'devices',euid=61816,credential_directory=directory))
+
     def test_runtime_credentials_reject_symlinks_and_fifo(self):
         import os,tempfile
         with tempfile.TemporaryDirectory() as d:

@@ -93,3 +93,24 @@ The private files and accepted recovery root remain retained either way.
 This compiled transfer contains a runtime closure, not all offline rebuild inputs.
 Its source bundle is revision 4213d66 plus the included, hashed public site module.
 Board flashing remains a separate step after the board build and FIT checks pass.
+
+
+## December 1: systemd credential compatibility correction
+
+The first hardware test rejected the systemd-delivered credential: the process
+ran as UID 61816, while the readable credential was owned by root/root with mode
+0440. JSON parsing succeeded; the loader's same-UID/owner-only check was the cause.
+The corrected loader permits root-owned 0400/0440 credentials only for the exact
+`devices` file in the current `/run/credentials/<unit>` directory identified by
+CREDENTIALS_DIRECTORY. Ordinary files retain the same owner-only checks. Symlinks,
+FIFOs, other namespaces, other owners and world-readable/writable modes remain
+rejected. Do not chmod the systemd credential or run the service as root to bypass
+this bug. Test the corrected candidate with the transient DynamicUser check before
+another system activation. No new credential generation or heater actuation is
+needed. The original 4213d66 transfer remains a failed hardware candidate.
+
+The accepted system path matched ACCEPTED_PC_SYSTEM after reboot and its database
+unit completed successfully. This verifies recovery, not the failed candidate's
+database migration path. Grafana/broker startup eventually recovered in the saved
+candidate logs; a separate kiosk Live WebSocket origin mismatch is fixed in 5814b86.
+Keep future database diagnostics separate from verbose Grafana logs.

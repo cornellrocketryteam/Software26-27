@@ -164,6 +164,18 @@ def handler_for(registry, *, operator_token=None, wan_monitor=None):
     return Handler
 
 
+def credential_file_allowed(info,file,*,euid,credential_directory):
+    if not stat.S_ISREG(info.st_mode):return False
+    mode=stat.S_IMODE(info.st_mode)
+    if info.st_uid==euid and not mode&0o077:return True
+    # systemd credentials may be root-owned and service-readable through an ACL.
+    return (info.st_uid==0 and mode in (0o400,0o440)
+            and credential_directory is not None
+            and credential_directory.parts[:3]==('/','run','credentials')
+            and len(credential_directory.parts)==4
+            and file.parent==credential_directory and file.name=='devices')
+
+
 def read_private_json(path):
     file=Path(path)
     if str(file.resolve()).startswith('/nix/store/'):
@@ -171,7 +183,10 @@ def read_private_json(path):
     fd=os.open(file,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
     with os.fdopen(fd,'rb') as stream:
         info=os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_mode&0o077:raise ValueError('Expected owner-only regular credential file')
+        directory=os.environ.get('CREDENTIALS_DIRECTORY')
+        if not credential_file_allowed(info,file.resolve(),euid=os.geteuid(),
+                credential_directory=Path(directory).resolve() if directory else None):
+            raise ValueError('Expected private runtime or systemd credential file')
         raw=stream.read(16385)
     if len(raw)>16384:raise ValueError('Credentials file exceeds size limit')
     return json.loads(raw)
