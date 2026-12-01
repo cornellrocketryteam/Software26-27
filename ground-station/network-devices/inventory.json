@@ -8,7 +8,7 @@
       "model": "ES205GP",
       "address": "192.168.1.100",
       "adapterEnabled": false,
-      "pending": "installed firmware and local interface inspection",
+      "pending": "local protocol capability and metric mapping verification",
       "ports": [
         {
           "port": 1,
@@ -45,7 +45,12 @@
           "connectivityCritical": true,
           "powerControlEnabled": false
         }
-      ]
+      ],
+      "mac": "3C:6A:D2:DF:2E:53",
+      "hardwareVersion": "ES205GP 1.0",
+      "firmwareVersion": "1.0.1 Build 20240801 Rel.41455",
+      "region": "US",
+      "regionEvidence": "operator-reported; label not verified"
     },
     {
       "id": "fill-poe-1",
@@ -53,7 +58,7 @@
       "model": "ES205GP",
       "address": "192.168.1.107",
       "adapterEnabled": false,
-      "pending": "installed firmware and local interface inspection",
+      "pending": "local protocol capability and metric mapping verification",
       "ports": [
         {
           "port": 1,
@@ -90,7 +95,12 @@
           "connectivityCritical": true,
           "powerControlEnabled": false
         }
-      ]
+      ],
+      "mac": "0C:EF:15:D1:BE:03",
+      "hardwareVersion": "ES205GP 1.0",
+      "firmwareVersion": "1.0.3 Build 20250609 Rel.74647",
+      "region": "US",
+      "regionEvidence": "operator-reported; label not verified"
     },
     {
       "id": "fill-poe-2",
@@ -98,7 +108,7 @@
       "model": "ES205GP",
       "address": "192.168.1.108",
       "adapterEnabled": false,
-      "pending": "installed firmware and local interface inspection",
+      "pending": "local protocol capability and metric mapping verification",
       "ports": [
         {
           "port": 1,
@@ -111,9 +121,9 @@
         },
         {
           "port": 2,
-          "connectedDevice": null,
+          "connectedDevice": "shelly-ap",
           "poeCapable": true,
-          "connectivityCritical": false,
+          "connectivityCritical": true,
           "powerControlEnabled": false
         },
         {
@@ -137,7 +147,12 @@
           "connectivityCritical": true,
           "powerControlEnabled": false
         }
-      ]
+      ],
+      "mac": "A8:29:48:E8:08:BC",
+      "hardwareVersion": "ES205GP 1.20",
+      "firmwareVersion": "1.0.0 Build 20250808 Rel.39253",
+      "region": "US",
+      "regionEvidence": "operator-reported; label not verified"
     },
     {
       "id": "ground-bridge",
@@ -145,7 +160,12 @@
       "model": "EAP215-Bridge KIT",
       "address": "192.168.1.101",
       "adapterEnabled": false,
-      "pending": "installed firmware and radio metric interface inspection"
+      "pending": "local protocol capability and metric mapping verification",
+      "mac": "B8:FB:B3:9E:29:D9",
+      "hardwareVersion": "3.0",
+      "firmwareVersion": "1.0.5 Build 20250722 Rel.65267(5553)",
+      "region": "US",
+      "regionEvidence": "operator-reported; label not verified"
     },
     {
       "id": "fill-bridge",
@@ -153,29 +173,63 @@
       "model": "EAP215-Bridge KIT",
       "address": "192.168.1.109",
       "adapterEnabled": false,
-      "pending": "installed firmware and radio metric interface inspection"
+      "pending": "local protocol capability and metric mapping verification",
+      "mac": "B8:FB:B3:9E:1F:7E",
+      "hardwareVersion": "3.0",
+      "firmwareVersion": "1.0.5 Build 20250722 Rel.65267(5553)",
+      "region": "US",
+      "regionEvidence": "operator-reported; label not verified"
     },
     {
       "id": "shelly-plug-1",
       "kind": "shelly",
       "model": "Shelly Plug US Gen4",
-      "enabled": false,
-      "address": null,
+      "enabled": true,
+      "address": "192.168.1.111",
       "componentId": 0,
-      "connectedLoad": null,
+      "connectedLoad": "heater0",
       "credentialRef": null,
-      "powerControlEnabled": false
+      "powerControlEnabled": true,
+      "mac": "E8:F6:0A:7D:3A:B8",
+      "deviceId": "shellyplugusg4-e8f60a7d3ab8",
+      "hardwareModel": "S4PL-00116US",
+      "firmwareVersion": "1.7.99-plugusg4prod1",
+      "firmwareBuild": "20251021-123843/gc6531a3",
+      "connectivityCritical": false
     },
     {
       "id": "shelly-plug-2",
       "kind": "shelly",
       "model": "Shelly Plug US Gen4",
-      "enabled": false,
-      "address": null,
+      "enabled": true,
+      "address": "192.168.1.113",
       "componentId": 0,
-      "connectedLoad": null,
+      "connectedLoad": "heater1",
       "credentialRef": null,
-      "powerControlEnabled": false
+      "powerControlEnabled": true,
+      "mac": "E8:F6:0A:7D:D0:1C",
+      "deviceId": "shellyplugusg4-e8f60a7dd01c",
+      "hardwareModel": "S4PL-00116US",
+      "firmwareVersion": "1.7.99-plugusg4prod1",
+      "firmwareBuild": "20251021-123843/gc6531a3",
+      "connectivityCritical": false
+    },
+    {
+      "id": "shelly-plug-3",
+      "kind": "shelly",
+      "model": "Shelly Plug US Gen4",
+      "enabled": true,
+      "address": "192.168.1.114",
+      "mac": "E8:F6:0A:7D:DD:E4",
+      "deviceId": "shellyplugusg4-e8f60a7ddde4",
+      "hardwareModel": "S4PL-00116US",
+      "firmwareVersion": "1.7.99-plugusg4prod1",
+      "firmwareBuild": "20251021-123843/gc6531a3",
+      "componentId": 0,
+      "connectedLoad": "heater2",
+      "credentialRef": null,
+      "powerControlEnabled": true,
+      "connectivityCritical": false
     }
   ]
 }

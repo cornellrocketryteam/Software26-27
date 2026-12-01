@@ -236,3 +236,70 @@ power-cycle path. Board shutdown temporarily stops telemetry and commanding;
 the upstream switches and both bridges must remain powered so port power can
 be restored remotely. The candidate now includes a separate confirmed board-port exception, disabled
 by default until the actual PSE mapping and writable interface are commissioned.
+
+
+## November 30: Shelly 2.4 GHz access point
+
+Operator reports the travel router is now an access point at `192.168.1.102`,
+connected for power and data through a PoE splitter to **fill-poe-2 (.108), port 2**.
+This port is connectivity-critical and must not offer remote power-off: doing so
+would disconnect all Shelly plugs. The SK-AM64B remains on this switch's port 1.
+The 2.4 GHz SSID was reported as `Shelly-2g` / `Shelly-2G`; exact case remains to
+be recorded. Its password is not stored in this public reference.
+
+There are now **three** reported plugs at `192.168.1.111`, `.113`, `.114`, all
+configured to reconnect to that access point. The operator successfully controlled
+them with curl. Device IDs/MACs, exact firmware, connected loads and desired labels
+remain pending; these observations do not establish dashboard acceptance. Existing
+plug controls remain disabled until each physical load is identified. The third
+plug will be enrolled with the verified mapping rather than guessing its load.
+
+
+## Commissioning evidence received November 30
+
+The PC public deployment key is now enrolled in the board-only source key file;
+existing contributor keys are preserved. It takes effect only after building and
+flashing the new board FIT, not on the currently running board.
+
+| Device | MAC | Hardware | Installed firmware |
+| --- | --- | --- | --- |
+| .100 | 3C:6A:D2:DF:2E:53 | ES205GP 1.0 | 1.0.1 Build 20240801 Rel.41455 |
+| .107 | 0C:EF:15:D1:BE:03 | ES205GP 1.0 | 1.0.3 Build 20250609 Rel.74647 |
+| .108 | A8:29:48:E8:08:BC | ES205GP 1.20 | 1.0.0 Build 20250808 Rel.39253 |
+| .101 | B8:FB:B3:9E:29:D9 | EAP215-Bridge 3.0 | 1.0.5 Build 20250722 Rel.65267(5553) |
+| .109 | B8:FB:B3:9E:1F:7E | EAP215-Bridge 3.0 | 1.0.5 Build 20250722 Rel.65267(5553) |
+
+Region US is operator-reported, not verified from a label. No switch SNMP menu
+was found. The bridge SNMP page has Get/Set community and source fields; its agent
+was disabled in the screenshot. Bridge screenshots show RSSI snapshots of -13 and
+-15 dBm and unavailable TX/RX rates (`--`); neither is proof of exposed SNMP OIDs.
+Both bridge LAN1 links show 1000 Mbps full duplex. No invented SNR/rate readings.
+
+Switch PoE screenshots confirm per-port enable controls and actual watts/current/
+voltage display. .100 port 1 was ON at 3.9 W; .107 ports 1–4 at 4.6/4.3/2.1/5.5 W;
+.108 port 2 was ON at 2.6 W, port 1 enabled but not supplying power. These are
+snapshots, not current status or SNMP mapping evidence.
+
+| Plug | Reported device ID | Connected load |
+| --- | --- | --- |
+| .111 | shellyplugusg4-e8f60a7d3ab8 | heater0 |
+| .113 | shellyplugusg4-e8f60a7dd01c | heater1 |
+| .114 | shellyplugusg4-e8f60a7ddde4 | heater2 |
+
+All three report model S4PL-00116US, Gen4, firmware 1.7.99-plugusg4prod1,
+build 20251021-123843/gc6531a3, component 0, authentication disabled, relay OFF
+and 0 W at collection. The operator confirms each powers a tank heater. Current
+source enables their local status and explicit operator-authorized manual power
+requests. No automatic heater control or thermostat behavior is introduced.
+This supersedes the earlier pending-address/load notes, and requires a rebuilt
+PC candidate; the earlier d5d21ab compiled transfer does not contain this change.
+
+Leave cloud-controller management disabled for the offline deployment. Cloud
+management depends on internet; a future local controller is a separate option.
+For switches, a vendor 6.3.2 note adds standalone SNMP for UN v1.0/v1.6 but requires
+at least 1.0.8 Build 20260718 first. It does not cover our v1.20 device or establish
+US compatibility. Do not jump directly from these installed versions or reuse one
+firmware file across revisions. Resolve exact update paths separately.
+
+Sources: [controller comparison](https://support.omadanetworks.com/au/document/13150/),
+[ES205GP v1.0 release note](https://static.tp-link.com/upload/firmware/2026/202611/20261125/ES205GP%28UN%29_1.0_6.3.2%20Build%2020261010%20Release%20Note.pdf).

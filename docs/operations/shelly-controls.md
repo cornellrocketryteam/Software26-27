@@ -2,7 +2,9 @@
 
 The candidate adds explicit **Turn on / Turn off** requests to existing Shelly
 cards on `/network`, preserving the page's style and all Commanding/Grafana views.
-Both real plug entries remain disabled, without addresses or load assignments.
+Three operator-identified tank-heater plugs are configured in current source:
+`.111` heater0, `.113` heater1 and `.114` heater2. Status polling and explicit
+manual power controls are enabled; runtime operator authorization is still required.
 No real relay was contacted or commanded during implementation.
 
 ## Configuration gate

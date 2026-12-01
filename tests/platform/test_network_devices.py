@@ -30,13 +30,21 @@ class NetworkTests(unittest.TestCase):
         inventory={'schemaVersion':1,'devices':[{'id':'plug','kind':'shelly','model':'fixture','enabled':True,'address':'192.168.1.120','componentId':0,'powerControlEnabled':True,'connectedLoad':'Fixture lamp'}]}
         return self.module.DeviceRegistry(inventory,adapter_factory=lambda d,c:self.adapter,clock=lambda:self.now)
 
-    def test_current_inventory_has_no_network_activity(self):
+    def test_current_inventory_enrolls_only_identified_heaters(self):
         inventory=json.loads((DIRECTORY/'inventory.json').read_text())
-        def forbidden(*args):raise AssertionError('configured adapter unexpectedly started')
-        registry=self.module.DeviceRegistry(inventory,adapter_factory=forbidden)
-        rows=registry.snapshot()['devices'];self.assertEqual(len(rows),7)
-        self.assertTrue(all(row['state'] in ('not_configured','inspection_pending') for row in rows))
-        self.assertTrue(all(row['output'] is None for row in rows))
+        created=[]
+        def fixture(device,auth):
+            created.append((device['address'],device['connectedLoad']))
+            return object()
+        registry=self.module.DeviceRegistry(inventory,adapter_factory=fixture)
+        self.assertEqual(created,[('192.168.1.111','heater0'),('192.168.1.113','heater1'),('192.168.1.114','heater2')])
+        self.assertEqual(len(registry.devices),8)
+        self.assertTrue(all(registry.can_write('shelly-plug-'+str(i)) for i in (1,2,3)))
+        switch=registry.devices['fill-poe-2']
+        ap=next(p for p in switch['ports'] if p['port']==2)
+        self.assertTrue(ap['connectivityCritical'])
+        self.assertFalse(self.module.allowed_target(switch,2))
+        self.assertTrue(all(not d.get('adapterEnabled',False) for d in inventory['devices'] if d['kind']!='shelly'))
 
     def test_omada_cached_status_cannot_enable_power_or_invent_freshness(self):
         from unittest.mock import Mock
@@ -151,7 +159,10 @@ class NetworkTests(unittest.TestCase):
         self.assertIsNone(registry.read('plug')['output'])
 
     def test_disabled_or_omada_write_rejected(self):
-        registry=self.module.DeviceRegistry(json.loads((DIRECTORY/'inventory.json').read_text()))
+        inventory=json.loads((DIRECTORY/'inventory.json').read_text())
+        for device in inventory['devices']:
+            if device['kind']=='shelly':device['enabled']=False
+        registry=self.module.DeviceRegistry(inventory)
         for name in ['shelly-plug-1','fill-poe-1']:
             with self.assertRaises(ValueError):registry.set_output(name,True)
 
