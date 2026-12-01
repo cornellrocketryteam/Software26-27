@@ -73,10 +73,10 @@ export function parseNetworkSnapshot(value: unknown): NetworkSnapshot {
 }
 
 export function canControlPower(snapshot: NetworkSnapshot | null, device: NetworkDevice, token: string, fresh: boolean, busy: boolean): boolean {
-  return !!snapshot?.powerWritesConfigured && snapshot.operatorAuthorizationRequired && fresh && !busy
+  return !!snapshot?.powerWritesConfigured && fresh && !busy
     && device.kind === 'shelly' && device.canSetOutput && device.state === 'available' && !device.stale
     && device.output !== null && !!device.address && !!device.connectedLoad?.trim()
-    && validOperatorCode(token);
+    && (!snapshot.operatorAuthorizationRequired || validOperatorCode(token));
 }
 export function parsePowerReply(value: unknown, requested: boolean): {confirmed: boolean; output: boolean} {
   const raw = object(value); const observed = object(raw.observed);

@@ -22,12 +22,12 @@ in
     credentialsFile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Private runtime JSON with devices credentials and optional operatorToken. Null disables API power writes.";
+      description = "Private runtime JSON with devices credentials and optional operatorToken. Null means no private device credentials are loaded; mapped manual controls do not require a token.";
     };
     operatorPinFile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Separate private runtime PIN JSON; old generations ignore it.";
+      description = "Legacy option retained for old site modules; PIN authentication is no longer used.";
     };
     port = lib.mkOption { type = lib.types.port; default = 8767; };
     allowedNetworks = lib.mkOption {
@@ -72,10 +72,8 @@ in
         ExecStart = lib.escapeShellArgs ([ "${package}/bin/crt-network-devices"
           "--inventory" "${cfg.inventoryFile}" "--port" (toString cfg.port) ]
           ++ lib.optionals (cfg.credentialsFile != null) [ "--credentials-file" "%d/devices" ]
-          ++ lib.optionals (cfg.operatorPinFile != null) [ "--operator-pin-file" "%d/operator-pin" ]
           ++ lib.optionals cfg.wan.enable [ "--wan-config" wanConfig ]);
-        LoadCredential = lib.optional (cfg.credentialsFile != null) "devices:${cfg.credentialsFile}"
-          ++ lib.optional (cfg.operatorPinFile != null) "operator-pin:${cfg.operatorPinFile}";
+        LoadCredential = lib.optional (cfg.credentialsFile != null) "devices:${cfg.credentialsFile}";
         DynamicUser = true;
         NoNewPrivileges = true;
         PrivateTmp = true;

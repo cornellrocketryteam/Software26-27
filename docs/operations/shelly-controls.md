@@ -1,109 +1,57 @@
 # Manual Shelly controls on Network devices
 
-The candidate adds explicit **Turn on / Turn off** requests to existing Shelly
-cards on `/network`, preserving the page's style and all Commanding/Grafana views.
-Three operator-identified tank-heater plugs are configured in current source:
-`.111` heater0, `.113` heater1 and `.114` heater2. Status polling and explicit
-manual power controls are enabled; runtime operator authorization is still required.
-No real relay was contacted or commanded during implementation.
+Current source follows the operator's December 1 instruction: **no token, PIN or
+unlock is required for network-device power commands on the station LAN**. This
+supersedes the older token/PIN flow and operator-pin-handoff instructions. Existing
+private token/PIN files are retained for older recovery generations, but the current
+network service does not use them for authorization or load the PIN credential.
+Cloud EcoFlow enrollment/control remains a separate deferred integration.
 
-## Configuration gate
-
-An installed plug needs its verified private IPv4 address/component ID and
-`enabled:true` for status. Power control additionally requires
-`powerControlEnabled:true` and a nonempty `connectedLoad` describing the verified
-physical load. The backend independently enforces this gate, not only the browser.
-Omitting the new flag defaults to read-only, including previously enabled plugs.
-The service must also have its private runtime `operatorToken` configured; normal
-inventory/status never returns that token or device credentials.
-
-Example inventory fields after physical identification (not enrolled by this work):
-
-```json
-{"id":"shelly-plug-1","kind":"shelly","model":"Shelly Plug US Gen4",
- "enabled":true,"address":"192.168.1.120","componentId":0,
- "connectedLoad":"REPLACE WITH VERIFIED LOAD","powerControlEnabled":true}
-```
-
-The example address is illustrative, not the unknown real plug address. Do not
-turn on control before replacing both placeholders and verifying which equipment
-is connected. Keep networking/computers on their intended independent power path.
-No Omada port controls or management adapter is enabled by this UI change.
+The three configured plugs are .111 heater0, .113 heater1 and .114 heater2. Each
+is an operator-identified tank-heater supply. The API still requires enabled
+configuration, powerControlEnabled true, a verified connectedLoad, valid component
+and an allowed physical target. Device credentials remain private runtime data.
+Both Wi-Fi bridges and the Shelly access point supply remain excluded from power
+controls. Read status alone never authorizes an unmapped infrastructure output.
 
 ## Operator flow
 
-1. Open Network devices and inspect the plug/load/address and fresh relay reading.
-2. Enter the runtime operator token in the password field. It exists only in that
-   component's memory: no local/session storage, URL, application log or default
-   credential. The server checks authorization on every power request; entering
-   text does not prove it is valid.
-3. Choose Turn on/off. The button for the reported current state is disabled.
-   Review the confirmation showing the exact plug ID, load and address, then
-   confirm or cancel. No request is sent before confirmation.
-4. Wait for explicit relay readback and the next fresh status. Relay state does
-   not prove the attached load is operating. There is no optimistic relay update,
-   toggle command, scheduled action or automatic retry/replay.
-5. Lock controls or leave/reload the page to clear its token. Status/network errors,
-   authorization rejection, invalid/mismatched readback or unknown outcomes also
-   lock controls as appropriate. Never resend merely because an outcome is unknown:
-   inspect fresh device status and the physical load first.
+1. Open /network and wait for fresh device status. There is no login/unlock step.
+2. Select Turn on/off for the intended plug. The button matching its reported
+   current state is disabled. Review the exact load/IP in the confirmation.
+3. Confirm once, or Cancel to send nothing. Await the relay readback and physical
+   load response. Relay state does not prove the connected equipment is healthy.
+4. After each request, the UI immediately refreshes status and re-enables eligible
+   controls when fresh readings arrive. It does not replay a power request. A
+   Refresh status button is available if reads fail or appear stuck.
+5. For an unknown outcome, inspect the physical output and fresh reported state
+   before making another explicit request. Do not assume a failed response means
+   that power did not change. Known false/zero remains distinct from unknown.
 
-The browser sends only same-origin `/network-api/...` calls; it never opens a
-socket to a plug. POST uses JSON `{ "on": true/false }`, bearer authorization,
-no browser credentials and redirect rejection. Its deadline is eight seconds.
-Aborting/navigating away cannot undo a relay request already received by the
-server, so inspect status after returning. Unknown outcome is not assumed Off.
+Requests use same-origin JSON POSTs without an Authorization header. The backend
+remains bound to loopback behind the LAN reverse proxy; no CORS support is added.
+JSON-only request bodies, strict device selection, mapping checks and bounded
+requests/readback remain. This is deliberately trusted-LAN manual control, not
+internet-exposed access. No automatic heating/thermostat logic is introduced.
 
-Buttons stay disabled for unconfigured writes, missing mapping/address,
-unavailable/stale/unknown relay state, missing token or an in-flight request.
-Confirmation rechecks current eligibility and exact load/address before sending.
-A status reply started before a write cannot restore pre-write readings. Polling
-pauses during writes, then fresh status must arrive before controls are eligible
-again. Clearing an unavailable service does not replay a previous request.
-The backend rejects a busy device immediately with HTTP 409 and no power
-dispatch, rather than queueing a write behind reads or another write. The UI
-reports that refusal and waits for fresh status before a new confirmation.
+Controls remain disabled for stale/unavailable/unknown state, missing mappings,
+protected equipment and in-flight writes. A busy device rejects writes rather
+than queuing them. Pre-command polling responses cannot replace post-command
+state. The scheduler cancels obsolete polls and makes one immediate fresh read
+when a write completes, instead of waiting for the next periodic poll.
 
-## Later hardware acceptance
+## Evidence and remaining acceptance
 
-After the combined candidate is test-activated, verify both unknown-address
-entries remain Not configured and all power buttons disabled. With each actual
-plug identified, configure status first and compare relay/watts/voltage readings.
-Then explicitly enable control only for a ready, approved test load, provision
-runtime authorization and test on/off, cancellation and relay readback. Compare
-physical load behavior separately. Check wrong-token rejection, disconnected
-plug/API, unknown output, restart/reload locking and recovery without replay.
-Keep Commanding, video and network connectivity functioning throughout.
+Before this update, the operator confirmed an actual .114 Off command through
+the station API: HTTP 200, confirmed true and output false; direct Shelly status
+and physical charger behavior agreed. Metering changed with a phone/charger load.
+The original browser failure cause was not established by this terminal success.
+The PIN candidate subsequently allowed real UI control, but the operator reported
+controls staying disabled after a command and then explicitly removed PIN/token
+requirements. The revised browser regression tests repeated On/Off without any
+unlock, immediate status recovery, cancellation, unknown/no replay, stale recovery,
+polling races, changed-load cancellation and protected PoE targets.
 
-Host verification includes UI parser/policy tests, production TS/Vite build,
-targeted lint, backend/injected and loopback authorization/readback tests, and
-mocked browser confirmation/cancel, unknown-outcome locking, stale status,
-pre-write polling races and changed-load cancellation. No physical power,
-installed plug firmware, actual private credentials or PC deployment is validated.
-
-
-## December 1: verified backend Off and simpler operator unlock
-
-The operator sent an authenticated request through the station's normal reverse
-proxy/API for shelly-plug-3 (.114), requesting Off. It returned HTTP 200,
-confirmed true, observed output false and 0 W. An independent Shelly GetStatus
-also reported output false and source HTTP_in; the operator confirmed charging
-stopped. This verifies one real plug's backend Off/read-back path. It does not
-verify all plugs, On/cancel, or the earlier browser request's exact failure cause.
-
-The updated UI verifies authorization using an explicit Unlock controls request
-before enabling power commands. A separate optional six-digit PIN file is loaded
-as a systemd credential. The long token remains unchanged for CLI tools and old
-accepted generations; rollback does not depend on changing credentials back.
-No PIN is baked into the image or returned by status. Use set-network-pin.py on
-the PC to choose it locally. The PIN is held only in page memory after successful
-unlock; Lock controls and page reload clear it. Invalid authorization attempts are
-throttled after five failures for a rolling minute. Existing confirmation, fresh
-state, mapping/protected-port checks and no automatic retry/replay remain.
-
-Legacy-token unlock remains available when no PIN file is configured. Incorrect
-unlock, request-in-progress, busy-device, rejected authorization and uncertain
-power outcomes have separate messages. A successful unlock never dispatches a
-power command. The previous observed browser failure remains unclassified until
-a real request/error is captured; successful terminal control alone does not
-prove its precise cause.
+New source/host tests are not hardware acceptance. Retest with the charger fixture,
+then the remaining plugs, before persistent boot selection. Switch PoE protocol
+commissioning, bridge RSSI OIDs and deferred cloud devices remain separate work.

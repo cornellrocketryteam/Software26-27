@@ -69,7 +69,7 @@ stdenvNoCC.mkDerivation {
       --add-flags "$out/libexec/ground-network-devices/starlink_monitor.py"
   '';
   meta = {
-    description = "Local network-device status and explicit authenticated Shelly power API";
+    description = "Local network-device status and explicit manual LAN power API";
     platforms = lib.platforms.linux;
   };
 }

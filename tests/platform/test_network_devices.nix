@@ -36,8 +36,8 @@ assert secured.systemd.services.ground-network-devices.serviceConfig.LoadCredent
 assert !(lib.all (item: item.assertion) invalid.assertions);
 assert !(lib.all (item: item.assertion) invalidPin.assertions);
 assert lib.all (item: item.assertion) pinEnabled.assertions;
-assert builtins.elem "operator-pin:/var/lib/ground-station/network-devices/operator-pin.json" pinEnabled.systemd.services.ground-network-devices.serviceConfig.LoadCredential;
-assert lib.hasInfix "--operator-pin-file" pinEnabled.systemd.services.ground-network-devices.serviceConfig.ExecStart;
+assert !(builtins.elem "operator-pin:/var/lib/ground-station/network-devices/operator-pin.json" pinEnabled.systemd.services.ground-network-devices.serviceConfig.LoadCredential);
+assert !(lib.hasInfix "--operator-pin-file" pinEnabled.systemd.services.ground-network-devices.serviceConfig.ExecStart);
 assert !(builtins.elem 8767 enabled.networking.firewall.allowedTCPPorts);
 assert enabled.services.nginx.virtualHosts.ground-station.locations."/network-api/".proxyPass == "http://127.0.0.1:8767/";
 assert builtins.pathExists enabled.groundStation.networkDevices.inventoryFile;

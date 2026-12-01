@@ -17,10 +17,10 @@ export function canControlPoe(snapshot:NetworkSnapshot|null,device:NetworkDevice
  const wiring=device.ports?.find(p=>p.port===port.port);
  const camera=device.id==='fill-poe-1'&&device.address==='192.168.1.107'&&port.port<=3&&port.connectedDevice==='fillcam'+(port.port-1)&&wiring?.connectivityCritical===false;
  const board=isBoardPoeTarget(device,port);
- return !!snapshot?.powerWritesConfigured&&snapshot.operatorAuthorizationRequired&&fresh&&!busy&&!device.stale&&device.state==='available'
+ return !!snapshot?.powerWritesConfigured&&fresh&&!busy&&!device.stale&&device.state==='available'
   &&device.kind==='omada-switch'&&(camera||board)
   &&!!wiring&&wiring.connectedDevice===port.connectedDevice&&wiring.poeCapable&&port.canSetPower&&port.adminEnabled!==null&&port.detectionStatus!==null
-  &&validOperatorCode(token);
+  &&(!snapshot.operatorAuthorizationRequired||validOperatorCode(token));
 }
 export function isBoardPoeTarget(device:NetworkDevice,port:PoePort):boolean{
  const wiring=device.ports?.find(p=>p.port===port.port);

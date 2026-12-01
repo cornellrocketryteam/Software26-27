@@ -13,38 +13,6 @@ class NetworkTests(unittest.TestCase):
         spec=importlib.util.spec_from_file_location('crt_network_service',DIRECTORY/'service.py')
         cls.module=importlib.util.module_from_spec(spec);spec.loader.exec_module(cls.module)
 
-    def test_operator_pin_authentication_rate_limits_and_keeps_master_token(self):
-        now=[0.0]
-        auth=self.module.OperatorAuthorization('master-token-at-least-24-characters','123456',clock=lambda:now[0])
-        self.assertEqual(auth.check('Bearer 123456'),200)
-        self.assertEqual(auth.check('Bearer master-token-at-least-24-characters'),200)
-        for _ in range(5):self.assertEqual(auth.check('Bearer wrong'),403)
-        self.assertEqual(auth.check('Bearer 123456'),429)
-        now[0]=61
-        self.assertEqual(auth.check('Bearer 123456'),200)
-        self.assertEqual(self.module.OperatorAuthorization(None,'123456').check('Bearer 123456'),403)
-
-    def test_operator_unlock_validates_without_device_dispatch(self):
-        import threading,urllib.request,urllib.error
-        from http.server import ThreadingHTTPServer
-        registry=self.fixture()
-        server=ThreadingHTTPServer(('127.0.0.1',0),self.module.handler_for(registry,operator_token='master-token-at-least-24-characters',operator_pin='123456'))
-        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-        try:
-            for code,status in [('wrong',403),('123456',200)]:
-                req=urllib.request.Request('http://127.0.0.1:'+str(server.server_port)+'/v1/operator/unlock',data=b'{}',headers={'Content-Type':'application/json','Authorization':'Bearer '+code})
-                try:response=urllib.request.urlopen(req,timeout=3)
-                except urllib.error.HTTPError as error:response=error
-                with response:
-                    self.assertEqual(response.status,status)
-                    if status==200:self.assertEqual(json.loads(response.read()),{'authorized':True})
-            self.assertEqual(self.calls,[])
-            req=urllib.request.Request('http://127.0.0.1:'+str(server.server_port)+'/v1/devices/plug/output',data=b'{"on":true}',headers={'Content-Type':'application/json','Authorization':'Bearer 123456'})
-            with urllib.request.urlopen(req,timeout=3) as response:
-                self.assertEqual(response.status,200);self.assertTrue(json.loads(response.read())['confirmed'])
-            self.assertEqual(self.calls,[('write',True)])
-        finally:server.shutdown();server.server_close();thread.join()
-
     def fixture(self):
         self.calls=[];self.now=0
         parent=self
@@ -89,7 +57,7 @@ class NetworkTests(unittest.TestCase):
         with self.assertRaises(ValueError):registry.set_output('switch',True)
         adapter.set_output.assert_not_called()
 
-    def test_camera_poe_api_requires_token_and_binding_and_never_replays_unknown(self):
+    def test_camera_poe_api_requires_binding_and_never_replays_unknown(self):
         from unittest.mock import Mock
         device={'id':'fill-poe-1','kind':'omada-switch','model':'fixture','address':'192.168.1.107','adapterEnabled':True,
                 'ports':[{'port':1,'connectedDevice':'fillcam0','poeCapable':True,'connectivityCritical':False}]}
@@ -97,8 +65,6 @@ class NetworkTests(unittest.TestCase):
         adapter.set_port_power.return_value={'port':1,'requestedOn':False,'confirmed':True,'adminEnabled':False,'dispatched':True}
         registry=self.module.DeviceRegistry({'schemaVersion':1,'devices':[device]},omada_factory=lambda d,c:adapter)
         path='/v1/devices/fill-poe-1/ports/1/power';token='fixture-operator-token-at-least-24';body={'on':False,'binding':'a'*64}
-        status,_,_=self.http_request(registry,token=token,method='POST',path=path,body=body)
-        self.assertEqual(status,403);adapter.set_port_power.assert_not_called()
         status,_,_=self.http_request(registry,token=token,supplied=token,method='POST',path=path,body={'on':False})
         self.assertEqual(status,400);adapter.set_port_power.assert_not_called()
         status,reply,_=self.http_request(registry,token=token,supplied=token,method='POST',path=path,body=body)
@@ -253,13 +219,14 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(headers['Cache-Control'],'no-store')
         self.assertNotIn('Access-Control-Allow-Origin',headers)
 
-    def test_http_rejects_missing_wrong_or_non_ascii_authorization_without_write(self):
+    def test_http_manual_power_without_operator_credentials(self):
         registry=self.fixture()
-        for supplied in [None,'wrong','invalid-ÿ']:
-            status,_,_=self.http_request(registry,token='fixture-operator-secret-token',supplied=supplied,
-                                        method='POST',path='/v1/devices/plug/output',body={'on':True})
-            self.assertEqual(status,403)
-        self.assertEqual(self.calls,[])
+        status,body,_=self.http_request(registry,method='POST',path='/v1/devices/plug/output',body={'on':True})
+        self.assertEqual(status,200);self.assertTrue(body['confirmed'])
+        self.assertEqual(self.calls,[('write',True)])
+        status,snapshot,_=self.http_request(registry)
+        self.assertFalse(snapshot['operatorAuthorizationRequired'])
+        self.assertTrue(snapshot['powerWritesConfigured'])
 
     def test_http_authenticated_write_and_unknown_outcome(self):
         registry=self.fixture();token='fixture-operator-secret-token'
@@ -272,9 +239,10 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(status,503);self.assertEqual(body['outcome'],'unknown')
         self.assertEqual(self.calls,[('write',True),('write',False)])
 
-    def test_http_without_configured_token_has_no_power_writes(self):
+    def test_http_without_operator_credentials_still_rejects_unmapped_load(self):
         registry=self.fixture()
-        status,_,_=self.http_request(registry,supplied='anything',method='POST',path='/v1/devices/plug/output',body={'on':True})
-        self.assertEqual(status,403);self.assertEqual(self.calls,[])
+        registry.devices['plug']['connectedLoad']=None
+        status,_,_=self.http_request(registry,method='POST',path='/v1/devices/plug/output',body={'on':True})
+        self.assertEqual(status,400);self.assertEqual(self.calls,[])
 
 if __name__=='__main__':unittest.main()

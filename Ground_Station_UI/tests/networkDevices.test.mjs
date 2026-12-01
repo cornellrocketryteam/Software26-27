@@ -46,3 +46,12 @@ test('six digit operator PIN is accepted only with all existing power gates',asy
  assert.equal(canControlPower(s,d,'abcdef',true,false),false);
  assert.equal(canControlPower(s,d,'123456',false,false),false);
 });
+
+test('manual LAN controls require no code when server disables operator authentication',async()=>{
+ const {canControlPower}=await import('../src/networkDevices.ts');
+ const d={...device,address:'192.168.1.114',connectedLoad:'heater2',canSetOutput:true,state:'available',output:true,stale:false};
+ const s={...snapshot([d]),powerWritesConfigured:true,operatorAuthorizationRequired:false};
+ assert.equal(canControlPower(s,d,'',true,false),true);
+ assert.equal(canControlPower(s,d,'',false,false),false);
+ assert.equal(canControlPower(s,{...d,canSetOutput:false},'',true,false),false);
+});
