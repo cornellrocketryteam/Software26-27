@@ -24,6 +24,11 @@ in
       default = null;
       description = "Private runtime JSON with devices credentials and optional operatorToken. Null disables API power writes.";
     };
+    operatorPinFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Separate private runtime PIN JSON; old generations ignore it.";
+    };
     port = lib.mkOption { type = lib.types.port; default = 8767; };
     allowedNetworks = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -53,6 +58,9 @@ in
       assertion = cfg.credentialsFile == null || runtimeFile cfg.credentialsFile;
       message = "Network device credentials must be an absolute runtime path outside the Nix store.";
     } {
+      assertion = cfg.operatorPinFile == null || (cfg.credentialsFile != null && runtimeFile cfg.operatorPinFile);
+      message = "Operator PIN requires a private runtime path and configured master credentials.";
+    } {
       assertion = !cfg.wan.enable || (builtins.length cfg.wan.targets >= 1 && builtins.length cfg.wan.targets <= 3);
       message = "WAN probes require one to three explicit targets.";
     } ];
@@ -64,8 +72,10 @@ in
         ExecStart = lib.escapeShellArgs ([ "${package}/bin/crt-network-devices"
           "--inventory" "${cfg.inventoryFile}" "--port" (toString cfg.port) ]
           ++ lib.optionals (cfg.credentialsFile != null) [ "--credentials-file" "%d/devices" ]
+          ++ lib.optionals (cfg.operatorPinFile != null) [ "--operator-pin-file" "%d/operator-pin" ]
           ++ lib.optionals cfg.wan.enable [ "--wan-config" wanConfig ]);
-        LoadCredential = lib.optional (cfg.credentialsFile != null) "devices:${cfg.credentialsFile}";
+        LoadCredential = lib.optional (cfg.credentialsFile != null) "devices:${cfg.credentialsFile}"
+          ++ lib.optional (cfg.operatorPinFile != null) "operator-pin:${cfg.operatorPinFile}";
         DynamicUser = true;
         NoNewPrivileges = true;
         PrivateTmp = true;

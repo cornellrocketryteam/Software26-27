@@ -1,3 +1,4 @@
+import {validOperatorCode} from './operatorCode';
 import {useEffect, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import crtLogo from './assets/CRT_LOGO.png';
@@ -22,6 +23,8 @@ export default function NetworkDevicesPage() {
   const navigate = useNavigate();
   const [snapshot, setSnapshot] = useState<NetworkSnapshot | null>(null);
   const [token, setToken] = useState('');
+  const [code, setCode] = useState('');
+  const [unlocking, setUnlocking] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{id: string; address: string; load: string; on: boolean;port?:number;binding?:string} | null>(null);
@@ -56,6 +59,27 @@ export default function NetworkDevicesPage() {
     return () => {stopped = true; mounted.current = false; postController.current?.abort(); clearTimeout(timer); clearInterval(tick); controller?.abort();};
   }, []);
   const fresh = !error && receivedAt > 0 && now - receivedAt < 8000;
+  const unlock = async () => {
+    const entered = code.trim();
+    if (!validOperatorCode(entered) || unlocking || busy) return;
+    setUnlocking(true); setNotice('Checking operator authorization…');
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch('/network-api/v1/operator/unlock', {
+        method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
+        signal: controller.signal,
+        headers: {'Content-Type': 'application/json', Authorization: `Bearer ${entered}`},
+        body: '{}',
+      });
+      if (response.status === 429) throw new Error('Too many incorrect attempts. Wait one minute before unlocking again.');
+      if (response.status === 403) throw new Error('Incorrect operator code. No power command was sent.');
+      if (!response.ok || (await response.json()).authorized !== true) throw new Error('Unlock unavailable. No power command was sent.');
+      if (mounted.current) {setToken(entered); setCode(''); setNotice('Controls unlocked for this page. Each power change still needs confirmation.');}
+    } catch (error) {
+      if (mounted.current) {setToken(''); setNotice(error instanceof Error && error.name !== 'AbortError' ? error.message : 'Unlock timed out. No power command was sent.');}
+    } finally {clearTimeout(deadline); if (mounted.current) setUnlocking(false);}
+  };
   const confirmPower = async () => {
     const action = pending;
     const device = snapshot?.devices.find(value => value.id === action?.id);
@@ -80,6 +104,9 @@ export default function NetworkDevicesPage() {
       });
       if (response.status === 403) {
         if (mounted.current) {setToken(''); setNotice('Operator authorization rejected. Controls locked.');} return;
+      }
+      if (response.status === 429) {
+        if (mounted.current) {setToken(''); setNotice('Operator unlock rate-limited. No power command was sent. Wait one minute.');} return;
       }
       if (response.status === 409) {
         if (mounted.current) setNotice('Device busy; no power request dispatched. Wait for fresh status before confirming again.');
@@ -116,13 +143,23 @@ export default function NetworkDevicesPage() {
       {error && <p role="alert" className="mb-4 font-semibold">{error} {snapshot ? 'Previous readings are not current.' : ''}</p>}
       {!snapshot && !error && <p role="status">Loading device inventory…</p>}
       <div className="mb-4 bg-[#D9D9D9] border-[4px] border-black rounded-2xl p-4">
-        <label className="block">Operator token (this page only)
-          <input type="password" autoComplete="off" maxLength={512} value={token} disabled={!snapshot?.powerWritesConfigured || busy}
-            onChange={event => {setToken(event.target.value); setPending(null);}}
-            className="bg-white border-2 border-black rounded-lg px-3 py-2 ml-2" />
-        </label>
-        <button disabled={busy} onClick={() => {setToken(''); setPending(null);}} className="mt-2 border-2 border-black rounded-xl px-4 py-2 bg-white">Lock controls</button>
-        <p>{snapshot?.powerWritesConfigured ? 'Authorization is checked by the server for each request. Token is not saved.' : 'Power writes are not configured on the server.'}</p>
+        {token ? <p role="status">Controls unlocked for this page.</p> : <>
+          <label className="block">{snapshot?.operatorPinConfigured ? 'Operator PIN' : 'Operator token (legacy)'}
+            <input type="password" autoComplete="off" inputMode={snapshot?.operatorPinConfigured ? 'numeric' : 'text'}
+              maxLength={snapshot?.operatorPinConfigured ? 6 : 512} value={code}
+              disabled={!snapshot?.powerWritesConfigured || busy || unlocking}
+              onChange={event => {setCode(event.target.value); setPending(null);}}
+              onKeyDown={event => {if (event.key === 'Enter') void unlock();}}
+              className="bg-white border-2 border-black rounded-lg px-3 py-2 ml-2" />
+          </label>
+          <button disabled={!snapshot?.powerWritesConfigured || !validOperatorCode(code.trim()) || busy || unlocking}
+            onClick={() => void unlock()} className="mt-2 border-2 border-black rounded-xl px-4 py-2 bg-white">
+            {unlocking ? 'Checking…' : 'Unlock controls'}
+          </button>
+        </>}
+        <button disabled={busy || unlocking} onClick={() => {setToken(''); setCode(''); setPending(null);}}
+          className="mt-2 ml-2 border-2 border-black rounded-xl px-4 py-2 bg-white">Lock controls</button>
+        <p>{snapshot?.powerWritesConfigured ? 'Unlock is verified before commands are enabled. Authorization is kept only on this page.' : 'Power writes are not configured on the server.'}</p>
       </div>
       {notice && <p role="status" className="mb-4 font-semibold">{notice}</p>}
       {pending && <div role="dialog" aria-modal="true" aria-label={pending.port!==undefined?(pending.load==='fill-station'?'Confirm board PoE':'Confirm camera PoE'):'Confirm plug power'} className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">

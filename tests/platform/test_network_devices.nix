@@ -15,6 +15,14 @@ let
       credentialsFile = "/var/lib/ground-station/network-devices/credentials.json";
     };
   };
+  pinEnabled = evaluate {
+    groundStation.networkDevices = {
+      enable = true;
+      credentialsFile = "/var/lib/ground-station/network-devices/credentials.json";
+      operatorPinFile = "/var/lib/ground-station/network-devices/operator-pin.json";
+    };
+  };
+  invalidPin = evaluate { groundStation.networkDevices = { enable = true; operatorPinFile = "/nix/store/pin.json"; }; };
   invalid = evaluate { groundStation.networkDevices = { enable = true; credentialsFile = "/nix/store/secret.json"; }; };
   service = enabled.systemd.services.ground-network-devices.serviceConfig;
 in
@@ -26,6 +34,10 @@ assert service.LoadCredential == [ ];
 assert !(lib.hasInfix "--credentials-file" service.ExecStart);
 assert secured.systemd.services.ground-network-devices.serviceConfig.LoadCredential == [ "devices:/var/lib/ground-station/network-devices/credentials.json" ];
 assert !(lib.all (item: item.assertion) invalid.assertions);
+assert !(lib.all (item: item.assertion) invalidPin.assertions);
+assert lib.all (item: item.assertion) pinEnabled.assertions;
+assert builtins.elem "operator-pin:/var/lib/ground-station/network-devices/operator-pin.json" pinEnabled.systemd.services.ground-network-devices.serviceConfig.LoadCredential;
+assert lib.hasInfix "--operator-pin-file" pinEnabled.systemd.services.ground-network-devices.serviceConfig.ExecStart;
 assert !(builtins.elem 8767 enabled.networking.firewall.allowedTCPPorts);
 assert enabled.services.nginx.virtualHosts.ground-station.locations."/network-api/".proxyPass == "http://127.0.0.1:8767/";
 assert builtins.pathExists enabled.groundStation.networkDevices.inventoryFile;

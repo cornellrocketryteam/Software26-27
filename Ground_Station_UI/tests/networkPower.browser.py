@@ -17,6 +17,9 @@ with sync_playwright() as p:
    if request.url.endswith('/station-config.json'):r.fulfill(content_type='application/json',body=json.dumps(config));return
    if request.url.endswith('/network-api/v1/wan'):
     r.fulfill(content_type='application/json',body=json.dumps({'enabled':False,'state':'disabled','method':'tcp-connect','checkedUnixMs':None,'ageSeconds':None,'observedFailureSpanSeconds':None,'targets':[]}));return
+   if request.url.endswith('/network-api/v1/operator/unlock'):
+    assert request.method=='POST';assert request.headers['authorization']=='Bearer '+TOKEN
+    r.fulfill(content_type='application/json',body='{"authorized":true}');return
    if '/network-api/' in request.url:
     if request.method=='POST':
      assert request.url.endswith('/plug/output');assert request.headers['authorization']=='Bearer '+TOKEN
@@ -33,7 +36,7 @@ with sync_playwright() as p:
   context.route('**/*',route)
   page=context.new_page();page.set_default_timeout(12000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(BASE+'/network');on=page.get_by_role('button',name='Turn on',exact=True)
-  expect(on).to_be_disabled();token=page.get_by_label('Operator token (this page only)');token.fill(TOKEN)
+  expect(on).to_be_disabled();token=page.get_by_label('Operator token (legacy)');token.fill(TOKEN);page.get_by_role('button',name='Unlock controls',exact=True).click()
   expect(on).to_be_enabled();on.click();expect(page.get_by_role('dialog')).to_be_visible();assert writes==[]
   page.get_by_role('button',name='Cancel',exact=True).click();assert writes==[]
   on.click();page.get_by_role('button',name='Confirm power request').click()
@@ -41,13 +44,13 @@ with sync_playwright() as p:
   assert len(writes)==1
   page.get_by_role('button',name='Lock controls').click();expect(token).to_have_value('')
   assert page.evaluate('localStorage.length')==0 and page.evaluate('sessionStorage.length')==0
-  device['output']=False;mode['value']='unknown';page.reload();token=page.get_by_label('Operator token (this page only)');token.fill(TOKEN)
+  device['output']=False;mode['value']='unknown';page.reload();token=page.get_by_label('Operator token (legacy)');token.fill(TOKEN);page.get_by_role('button',name='Unlock controls',exact=True).click()
   on=page.get_by_role('button',name='Turn on',exact=True);expect(on).to_be_enabled();on.click();page.get_by_role('button',name='Confirm power request').click()
   expect(page.get_by_text('Power outcome unknown.',exact=False)).to_be_visible();expect(token).to_have_value('');expect(on).to_be_disabled()
   page.wait_for_timeout(3300);assert len(writes)==2
   mode['value']='down';expect(page.get_by_role('alert')).to_be_visible();expect(on).to_be_disabled()
   mode['value']='normal';page.reload();expect(token).to_have_value('')
-  expect(page.get_by_text('Relay report: Off',exact=True)).to_be_visible();token.fill(TOKEN)
+  expect(page.get_by_text('Relay report: Off',exact=True)).to_be_visible();token.fill(TOKEN);page.get_by_role('button',name='Unlock controls',exact=True).click()
   hold['value']=True;page.wait_for_timeout(3300);assert held
   on.click();page.get_by_role('button',name='Confirm power request').click()
   expect(page.get_by_text('Relay reported On.',exact=False)).to_be_visible()
@@ -55,7 +58,7 @@ with sync_playwright() as p:
   for pending_route,old_body in held:pending_route.fulfill(content_type='application/json',body=old_body)
   held.clear()
   expect(page.get_by_text('Relay report: On',exact=True)).to_be_visible();assert len(writes)==3
-  device['output']=False;page.reload();expect(page.get_by_text('Relay report: Off',exact=True)).to_be_visible();token.fill(TOKEN)
+  device['output']=False;page.reload();expect(page.get_by_text('Relay report: Off',exact=True)).to_be_visible();token.fill(TOKEN);page.get_by_role('button',name='Unlock controls',exact=True).click()
   on.click();device['connectedLoad']='Different fixture'
   expect(page.get_by_text('Connected load: Different fixture',exact=True)).to_be_visible()
   page.get_by_role('button',name='Confirm power request').click()

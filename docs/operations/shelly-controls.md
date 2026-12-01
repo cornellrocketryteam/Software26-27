@@ -80,3 +80,30 @@ targeted lint, backend/injected and loopback authorization/readback tests, and
 mocked browser confirmation/cancel, unknown-outcome locking, stale status,
 pre-write polling races and changed-load cancellation. No physical power,
 installed plug firmware, actual private credentials or PC deployment is validated.
+
+
+## December 1: verified backend Off and simpler operator unlock
+
+The operator sent an authenticated request through the station's normal reverse
+proxy/API for shelly-plug-3 (.114), requesting Off. It returned HTTP 200,
+confirmed true, observed output false and 0 W. An independent Shelly GetStatus
+also reported output false and source HTTP_in; the operator confirmed charging
+stopped. This verifies one real plug's backend Off/read-back path. It does not
+verify all plugs, On/cancel, or the earlier browser request's exact failure cause.
+
+The updated UI verifies authorization using an explicit Unlock controls request
+before enabling power commands. A separate optional six-digit PIN file is loaded
+as a systemd credential. The long token remains unchanged for CLI tools and old
+accepted generations; rollback does not depend on changing credentials back.
+No PIN is baked into the image or returned by status. Use set-network-pin.py on
+the PC to choose it locally. The PIN is held only in page memory after successful
+unlock; Lock controls and page reload clear it. Invalid authorization attempts are
+throttled after five failures for a rolling minute. Existing confirmation, fresh
+state, mapping/protected-port checks and no automatic retry/replay remain.
+
+Legacy-token unlock remains available when no PIN file is configured. Incorrect
+unlock, request-in-progress, busy-device, rejected authorization and uncertain
+power outcomes have separate messages. A successful unlock never dispatches a
+power command. The previous observed browser failure remains unclassified until
+a real request/error is captured; successful terminal control alone does not
+prove its precise cause.

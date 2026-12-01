@@ -36,3 +36,13 @@ test('power reply validates requested state and never invents confirmation',asyn
  assert.throws(()=>parsePowerReply({...raw,requestedOutput:false},true));
  assert.throws(()=>parsePowerReply({...raw,observed:{...raw.observed,output:null}},true));
 });
+
+test('six digit operator PIN is accepted only with all existing power gates',async()=>{
+ const {canControlPower}=await import('../src/networkDevices.ts');
+ const d={...device,address:'192.168.1.114',connectedLoad:'heater2',canSetOutput:true,state:'available',output:true,stale:false};
+ const s={...snapshot([d]),powerWritesConfigured:true};
+ assert.equal(canControlPower(s,d,'123456',true,false),true);
+ assert.equal(canControlPower(s,d,'12345',true,false),false);
+ assert.equal(canControlPower(s,d,'abcdef',true,false),false);
+ assert.equal(canControlPower(s,d,'123456',false,false),false);
+});

@@ -1,3 +1,4 @@
+import {validOperatorCode} from './operatorCode.ts';
 import type {NetworkDevice,NetworkSnapshot} from './networkDevices.ts';
 export type PoePort={port:number;group:number;index:number;adminEnabled:boolean|null;detectionStatus:number|null;canSetPower:boolean;binding:string;connectedDevice:string|null};
 export function parsePoePorts(raw:unknown):PoePort[]{
@@ -19,7 +20,7 @@ export function canControlPoe(snapshot:NetworkSnapshot|null,device:NetworkDevice
  return !!snapshot?.powerWritesConfigured&&snapshot.operatorAuthorizationRequired&&fresh&&!busy&&!device.stale&&device.state==='available'
   &&device.kind==='omada-switch'&&(camera||board)
   &&!!wiring&&wiring.connectedDevice===port.connectedDevice&&wiring.poeCapable&&port.canSetPower&&port.adminEnabled!==null&&port.detectionStatus!==null
-  &&token.length>=24&&token.length<=512&&Array.from(token).every(c=>c.charCodeAt(0)>=32&&c.charCodeAt(0)<=126);
+  &&validOperatorCode(token);
 }
 export function isBoardPoeTarget(device:NetworkDevice,port:PoePort):boolean{
  const wiring=device.ports?.find(p=>p.port===port.port);

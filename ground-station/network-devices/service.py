@@ -110,7 +110,24 @@ class DeviceRegistry:
         return adapter.set_port_power(port,on,binding)
 
 
-def handler_for(registry, *, operator_token=None, wan_monitor=None):
+class OperatorAuthorization:
+    def __init__(self,token,pin=None,*,clock=time.monotonic):
+        self.token=token;self.pin=pin;self.clock=clock;self.failures=[];self.lock=threading.Lock()
+
+    def check(self,header):
+        with self.lock:
+            now=self.clock();self.failures=[t for t in self.failures if now-t<60]
+            if len(self.failures)>=5:return 429
+            supplied=header.encode('utf-8')
+            valid=bool(self.token) and hmac.compare_digest(supplied,('Bearer '+self.token).encode('utf-8'))
+            if self.token and self.pin:
+                valid=hmac.compare_digest(supplied,('Bearer '+self.pin).encode('utf-8')) or valid
+            if valid:return 200
+            self.failures.append(now);return 403
+
+
+def handler_for(registry, *, operator_token=None, operator_pin=None, wan_monitor=None):
+    authorization=OperatorAuthorization(operator_token,operator_pin)
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup();self.connection.settimeout(5)
@@ -128,7 +145,7 @@ def handler_for(registry, *, operator_token=None, wan_monitor=None):
             parts=urlsplit(self.path)
             if parts.query:return self.reply(400,{'error':'Queries are not supported'})
             if parts.path=='/v1/wan':return self.reply(200,wan_monitor.snapshot() if wan_monitor else disabled_status())
-            if parts.path=='/v1/devices':return self.reply(200,{**registry.snapshot(),'powerWritesConfigured':bool(operator_token),'operatorAuthorizationRequired':True})
+            if parts.path=='/v1/devices':return self.reply(200,{**registry.snapshot(),'powerWritesConfigured':bool(operator_token),'operatorAuthorizationRequired':True,'operatorPinConfigured':bool(operator_pin)})
             match=re.fullmatch(r'/v1/devices/([A-Za-z0-9_-]+)',parts.path)
             if match:
                 try:return self.reply(200,registry.read(match[1]))
@@ -137,10 +154,17 @@ def handler_for(registry, *, operator_token=None, wan_monitor=None):
 
         def do_POST(self):
             # No CORS support: browsers cannot send cross-origin bearer requests.
-            supplied=self.headers.get('Authorization','')
-            if not operator_token or not hmac.compare_digest(supplied.encode('utf-8'),('Bearer '+operator_token).encode('utf-8')):
-                return self.reply(403,{'error':'Operator authorization required'})
+            status=authorization.check(self.headers.get('Authorization',''))
+            if status==429:return self.reply(429,{'error':'Too many failed unlock attempts; wait one minute'})
+            if status!=200:return self.reply(403,{'error':'Operator authorization required'})
             parts=urlsplit(self.path)
+            if parts.path=='/v1/operator/unlock' and not parts.query:
+                if self.headers.get_content_type()!='application/json':return self.reply(415,{'error':'JSON required'})
+                try:
+                    length=int(self.headers.get('Content-Length','0'))
+                    if not 1<=length<=64 or json.loads(self.rfile.read(length))!={}:raise ValueError()
+                except (ValueError,TimeoutError):return self.reply(400,{'error':'Expected empty unlock object'})
+                return self.reply(200,{'authorized':True})
             match=re.fullmatch(r'/v1/devices/([A-Za-z0-9_-]+)/output',parts.path)
             poe=re.fullmatch(r'/v1/devices/([A-Za-z0-9_-]+)/ports/([1-5])/power',parts.path)
             if not (match or poe) or parts.query:return self.reply(404,{'error':'Unknown endpoint'})
@@ -173,7 +197,7 @@ def credential_file_allowed(info,file,*,euid,credential_directory):
             and credential_directory is not None
             and credential_directory.parts[:3]==('/','run','credentials')
             and len(credential_directory.parts)==4
-            and file.parent==credential_directory and file.name=='devices')
+            and file.parent==credential_directory and file.name in ('devices','operator-pin'))
 
 
 def read_private_json(path):
@@ -196,6 +220,7 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inventory',type=Path,default=Path(__file__).with_name('inventory.json'))
     parser.add_argument('--credentials-file',type=Path)
+    parser.add_argument('--operator-pin-file',type=Path,help='optional separate private six-digit PIN document')
     parser.add_argument('--wan-config',type=Path,help='optional public TCP-probe configuration; absent disables WAN probes')
     parser.add_argument('--port',type=int,default=8767)
     parser.add_argument('--check-config',action='store_true')
@@ -205,14 +230,19 @@ def main(argv=None):
         if not isinstance(credentials,dict) or set(credentials)-{'devices','operatorToken'}:raise ValueError('Invalid credentials document')
         token=credentials.get('operatorToken')
         if token is not None and (not isinstance(token,str) or not token.isascii() or len(token)<24):raise ValueError('Invalid operator token')
+        pin=None
+        if args.operator_pin_file:
+            pin_document=read_private_json(args.operator_pin_file)
+            if not isinstance(pin_document,dict) or set(pin_document)!={'pin'} or not isinstance(pin_document['pin'],str) or not re.fullmatch('[0-9]{6}',pin_document['pin']):raise ValueError('Invalid operator PIN document')
+            pin=pin_document['pin']
         registry=DeviceRegistry(json.loads(args.inventory.read_text()),credentials=credentials.get('devices',{}))
         monitor=WanMonitor(json.loads(args.wan_config.read_text())) if args.wan_config else None
     except (ValueError,OSError):
         parser.exit(1,'Invalid network-device configuration; check inventory and runtime credential file\n')
     if args.check_config:
-        print(json.dumps({'valid':True,'deviceIds':list(registry.devices),'powerWritesEnabled':bool(token),'wanEnabled':monitor is not None,
+        print(json.dumps({'valid':True,'deviceIds':list(registry.devices),'powerWritesEnabled':bool(token),'wanEnabled':monitor is not None,'operatorPinConfigured':pin is not None,
                           'omadaSnmpDeviceIds':[name for name in registry.adapters if registry.devices[name]['kind']!='shelly']}));return 0
-    server=ThreadingHTTPServer(('127.0.0.1',args.port),handler_for(registry,operator_token=token,wan_monitor=monitor))
+    server=ThreadingHTTPServer(('127.0.0.1',args.port),handler_for(registry,operator_token=token,operator_pin=pin,wan_monitor=monitor))
     server.daemon_threads=True
     try:
         if monitor:monitor.start()

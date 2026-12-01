@@ -13,6 +13,38 @@ class NetworkTests(unittest.TestCase):
         spec=importlib.util.spec_from_file_location('crt_network_service',DIRECTORY/'service.py')
         cls.module=importlib.util.module_from_spec(spec);spec.loader.exec_module(cls.module)
 
+    def test_operator_pin_authentication_rate_limits_and_keeps_master_token(self):
+        now=[0.0]
+        auth=self.module.OperatorAuthorization('master-token-at-least-24-characters','123456',clock=lambda:now[0])
+        self.assertEqual(auth.check('Bearer 123456'),200)
+        self.assertEqual(auth.check('Bearer master-token-at-least-24-characters'),200)
+        for _ in range(5):self.assertEqual(auth.check('Bearer wrong'),403)
+        self.assertEqual(auth.check('Bearer 123456'),429)
+        now[0]=61
+        self.assertEqual(auth.check('Bearer 123456'),200)
+        self.assertEqual(self.module.OperatorAuthorization(None,'123456').check('Bearer 123456'),403)
+
+    def test_operator_unlock_validates_without_device_dispatch(self):
+        import threading,urllib.request,urllib.error
+        from http.server import ThreadingHTTPServer
+        registry=self.fixture()
+        server=ThreadingHTTPServer(('127.0.0.1',0),self.module.handler_for(registry,operator_token='master-token-at-least-24-characters',operator_pin='123456'))
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        try:
+            for code,status in [('wrong',403),('123456',200)]:
+                req=urllib.request.Request('http://127.0.0.1:'+str(server.server_port)+'/v1/operator/unlock',data=b'{}',headers={'Content-Type':'application/json','Authorization':'Bearer '+code})
+                try:response=urllib.request.urlopen(req,timeout=3)
+                except urllib.error.HTTPError as error:response=error
+                with response:
+                    self.assertEqual(response.status,status)
+                    if status==200:self.assertEqual(json.loads(response.read()),{'authorized':True})
+            self.assertEqual(self.calls,[])
+            req=urllib.request.Request('http://127.0.0.1:'+str(server.server_port)+'/v1/devices/plug/output',data=b'{"on":true}',headers={'Content-Type':'application/json','Authorization':'Bearer 123456'})
+            with urllib.request.urlopen(req,timeout=3) as response:
+                self.assertEqual(response.status,200);self.assertTrue(json.loads(response.read())['confirmed'])
+            self.assertEqual(self.calls,[('write',True)])
+        finally:server.shutdown();server.server_close();thread.join()
+
     def fixture(self):
         self.calls=[];self.now=0
         parent=self
@@ -99,6 +131,8 @@ class NetworkTests(unittest.TestCase):
         for mode in (0o400,0o440):
             info=SimpleNamespace(st_mode=stat.S_IFREG|mode,st_uid=0)
             self.assertTrue(check(info,directory/'devices',euid=61816,credential_directory=directory))
+            self.assertTrue(check(info,directory/'operator-pin',euid=61816,credential_directory=directory))
+            self.assertFalse(check(info,directory/'other-file',euid=61816,credential_directory=directory))
             self.assertFalse(check(info,directory/'devices',euid=61816,credential_directory=None))
             self.assertFalse(check(info,Path('/tmp/devices'),euid=61816,credential_directory=Path('/tmp')))
             self.assertFalse(check(info,directory/'devices',euid=61816,credential_directory=Path('/run/credentials/other.service')))

@@ -114,3 +114,20 @@ unit completed successfully. This verifies recovery, not the failed candidate's
 database migration path. Grafana/broker startup eventually recovered in the saved
 candidate logs; a separate kiosk Live WebSocket origin mismatch is fixed in 5814b86.
 Keep future database diagnostics separate from verbose Grafana logs.
+
+
+## December 1: corrected candidate read-path acceptance
+
+Operator test-activated the 0ac8aa2 bridge-site system. ground-network-devices,
+nginx and greetd all reported active, and systemctl --failed reported zero units.
+The API returned both bridges available with sampleState current and stale false,
+and all three Shelly plugs available with fresh voltage/current/energy/power data.
+The operator reports a phone/charger load registering approximately 25 W. This
+confirms responsive metering, not calibrated measurement accuracy.
+
+All plugs returned canSetOutput true, powerWritesConfigured true and
+operatorAuthorizationRequired true; this does not establish a successful UI
+power command. Operator-token entry and per-plug On/Off/cancel/read-back acceptance
+remain pending. Switches remain inspection_pending with no power actions, while
+bridge RSSI/rates remain unverified/unavailable. Boot-generation persistence and
+post-reboot acceptance of this corrected candidate remain pending.

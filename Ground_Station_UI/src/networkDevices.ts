@@ -1,3 +1,4 @@
+import {validOperatorCode} from './operatorCode.ts';
 import {parseOmadaStatus} from './omadaStatus.ts';
 import type {OmadaStatus} from './omadaStatus.ts';
 import {parsePoePorts,parseRadio} from './poe.ts';
@@ -16,7 +17,7 @@ export type NetworkDevice = {
 };
 export type NetworkSnapshot = {
   schemaVersion: 1; devices: NetworkDevice[]; powerWritesConfigured: boolean;
-  operatorAuthorizationRequired: boolean;
+  operatorAuthorizationRequired: boolean; operatorPinConfigured?: boolean;
 };
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid network response');
@@ -68,14 +69,14 @@ export function parseNetworkSnapshot(value: unknown): NetworkSnapshot {
       canSetOutput: bool(d.canSetOutput), ports, snmp:d.snmp===undefined?undefined:parseOmadaStatus(d.snmp),poePorts:d.poePorts===undefined?undefined:parsePoePorts(d.poePorts),radio:d.radio===undefined?undefined:parseRadio(d.radio)};
   });
   return {schemaVersion: 1, devices, powerWritesConfigured: bool(raw.powerWritesConfigured),
-    operatorAuthorizationRequired: bool(raw.operatorAuthorizationRequired)};
+    operatorAuthorizationRequired: bool(raw.operatorAuthorizationRequired), operatorPinConfigured: bool(raw.operatorPinConfigured ?? false)};
 }
 
 export function canControlPower(snapshot: NetworkSnapshot | null, device: NetworkDevice, token: string, fresh: boolean, busy: boolean): boolean {
   return !!snapshot?.powerWritesConfigured && snapshot.operatorAuthorizationRequired && fresh && !busy
     && device.kind === 'shelly' && device.canSetOutput && device.state === 'available' && !device.stale
     && device.output !== null && !!device.address && !!device.connectedLoad?.trim()
-    && token.length >= 24 && token.length <= 512 && /^[\x20-\x7e]+$/.test(token);
+    && validOperatorCode(token);
 }
 export function parsePowerReply(value: unknown, requested: boolean): {confirmed: boolean; output: boolean} {
   const raw = object(value); const observed = object(raw.observed);
