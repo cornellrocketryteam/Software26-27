@@ -21,11 +21,6 @@
         ];
     });
 
-    # TODO: remove once NixOS/nixpkgs#582577 reaches nixos-unstable
-    tzdata = prev.tzdata.overrideAttrs (
-      final.lib.optionalAttrs final.stdenv.hostPlatform.isMusl { doCheck = false; }
-    );
-
     # Test suite fails wholesale on musl cross builds.
     sqlite = prev.sqlite.overrideAttrs (
       final.lib.optionalAttrs final.stdenv.hostPlatform.isMusl { doCheck = false; }
