@@ -3,48 +3,59 @@
 { pkgs }:
 pkgs.testers.runNixOSTest {
   name = "ground-operator-ui-startup";
-  requiredFeatures = { kvm = false; nixos-test = false; };
-  node.pkgs = pkgs.lib.mkForce (import pkgs.path { system = "x86_64-linux"; });
-  qemu = { package = pkgs.qemu; forceAccel = false; };
-  nodes.station = { lib, pkgs, ... }:
-  let
-    # Restore only the four console entries used by the initrd to collision-free
-    # paths. A Linux store shared from case-insensitive macOS may case-escape
-    # ncurses' L/l and V/v directories; physical NixOS configuration is unchanged.
-    terminfo = pkgs.runCommand "operator-vm-terminfo" { } ''
-      root=${pkgs.ncurses}/share/terminfo
-      for entry in l/linux v/vt100 v/vt102 v/vt220; do
-        directory="''${entry%/*}"
-        name="''${entry#*/}"
-        source=
-        for candidate in "$root/$entry" "$root/$directory"~nix~case~hack~*/"$name"; do
-          if test -f "$candidate"; then source="$candidate"; break; fi
-        done
-        test -n "$source"
-        mkdir -p "$out/$directory"
-        cp "$source" "$out/$entry"
-      done
-    '';
-  in {
-    imports = [ ../../nix/nixos-configurations/ground-station ];
-    networking.hostName = lib.mkForce "station";
-    users.users.root.hashedPasswordFile = lib.mkForce null;
-    boot.initrd.systemd.contents = lib.genAttrs
-      [ "/etc/terminfo/l/linux" "/etc/terminfo/v/vt100" "/etc/terminfo/v/vt102" "/etc/terminfo/v/vt220" ]
-      (target: { source = lib.mkForce "${terminfo}/${lib.removePrefix "/etc/terminfo/" target}"; });
-    groundStation = {
-      virtualMachine = true;
-      operatorUi.enable = true;
-    };
-    virtualisation.memorySize = 1024;
-    # Startup acceptance must not borrow internet or a fill-station connection.
-    # The test driver uses its serial backdoor; HTTP checks use loopback only.
-    virtualisation.vlans = [ ];
-    virtualisation.qemu.networkingOptions = lib.mkForce [ "-nic none" ];
-    # The VM runner already emits -machine accel=kvm:tcg; do not add a
-    # conflicting -accel flag. forceAccel=false permits its software fallback.
-    environment.systemPackages = [ pkgs.curl ];
+  requiredFeatures = {
+    kvm = false;
+    nixos-test = false;
   };
+  node.pkgs = pkgs.lib.mkForce (import pkgs.path { system = "x86_64-linux"; });
+  qemu = {
+    package = pkgs.qemu;
+    forceAccel = false;
+  };
+  nodes.station =
+    { lib, pkgs, ... }:
+    let
+      # Restore only the four console entries used by the initrd to collision-free
+      # paths. A Linux store shared from case-insensitive macOS may case-escape
+      # ncurses' L/l and V/v directories; physical NixOS configuration is unchanged.
+      terminfo = pkgs.runCommand "operator-vm-terminfo" { } ''
+        root=${pkgs.ncurses}/share/terminfo
+        for entry in l/linux v/vt100 v/vt102 v/vt220; do
+          directory="''${entry%/*}"
+          name="''${entry#*/}"
+          source=
+          for candidate in "$root/$entry" "$root/$directory"~nix~case~hack~*/"$name"; do
+            if test -f "$candidate"; then source="$candidate"; break; fi
+          done
+          test -n "$source"
+          mkdir -p "$out/$directory"
+          cp "$source" "$out/$entry"
+        done
+      '';
+    in
+    {
+      imports = [ ../../nix/nixos-configurations/ground-station ];
+      networking.hostName = lib.mkForce "station";
+      users.users.root.hashedPasswordFile = lib.mkForce null;
+      boot.initrd.systemd.contents =
+        lib.genAttrs
+          [ "/etc/terminfo/l/linux" "/etc/terminfo/v/vt100" "/etc/terminfo/v/vt102" "/etc/terminfo/v/vt220" ]
+          (target: {
+            source = lib.mkForce "${terminfo}/${lib.removePrefix "/etc/terminfo/" target}";
+          });
+      groundStation = {
+        virtualMachine = true;
+        operatorUi.enable = true;
+      };
+      virtualisation.memorySize = 1024;
+      # Startup acceptance must not borrow internet or a fill-station connection.
+      # The test driver uses its serial backdoor; HTTP checks use loopback only.
+      virtualisation.vlans = [ ];
+      virtualisation.qemu.networkingOptions = lib.mkForce [ "-nic none" ];
+      # The VM runner already emits -machine accel=kvm:tcg; do not add a
+      # conflicting -accel flag. forceAccel=false permits its software fallback.
+      environment.systemPackages = [ pkgs.curl ];
+    };
   testScript = ''
     import os
     import time

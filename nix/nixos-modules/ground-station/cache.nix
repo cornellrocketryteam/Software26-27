@@ -1,7 +1,13 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.groundStation.cache;
-  runtimeKey = cfg.signingKeyFile != null
+  runtimeKey =
+    cfg.signingKeyFile != null
     && lib.hasPrefix "/" cfg.signingKeyFile
     && !(lib.hasPrefix "/nix/store" cfg.signingKeyFile);
   provisioner = pkgs.callPackage ../../packages/crt/platform-signing/package.nix {
@@ -35,15 +41,25 @@ in
 
   config = {
     assertions = [
-      { assertion = cfg.provisioning.enable -> cfg.signingKeyFile == "/var/lib/ground-station/cache-signing/cache.sec";
-        message = "station cache provisioning requires its fixed runtime signing-key path."; }
-      { assertion = cfg.enable -> cfg.signingKeyFile != null; message = "ground-station cache signing key is required; unsigned serving is prohibited."; }
-      { assertion = cfg.signingKeyFile != null -> runtimeKey; message = "ground-station cache signing key must be an absolute runtime path outside /nix/store."; }
       {
-        assertion = config.services.harmonia.cache.enable -> (
-          cfg.enable && runtimeKey
-          && config.services.harmonia.cache.signKeyPaths == [ cfg.signingKeyFile ]
-        );
+        assertion =
+          cfg.provisioning.enable -> cfg.signingKeyFile == "/var/lib/ground-station/cache-signing/cache.sec";
+        message = "station cache provisioning requires its fixed runtime signing-key path.";
+      }
+      {
+        assertion = cfg.enable -> cfg.signingKeyFile != null;
+        message = "ground-station cache signing key is required; unsigned serving is prohibited.";
+      }
+      {
+        assertion = cfg.signingKeyFile != null -> runtimeKey;
+        message = "ground-station cache signing key must be an absolute runtime path outside /nix/store.";
+      }
+      {
+        assertion =
+          config.services.harmonia.cache.enable
+          -> (
+            cfg.enable && runtimeKey && config.services.harmonia.cache.signKeyPaths == [ cfg.signingKeyFile ]
+          );
         message = "ground-station Harmonia must use the configured runtime cache signing key; no unsigned fallback.";
       }
     ];

@@ -1,4 +1,9 @@
-{ python3, nix, runCommand, writeShellApplication }:
+{
+  python3,
+  nix,
+  runCommand,
+  writeShellApplication,
+}:
 let
   # Only stdlib helper dependencies belong in the worker closure.
   sources = runCommand "platform-worker-python" { } ''

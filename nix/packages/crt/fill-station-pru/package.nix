@@ -1,6 +1,15 @@
-{ buildPackages, path, lib, profile ? "liquid", operatingProfile ? null }:
+{
+  buildPackages,
+  path,
+  lib,
+  profile ? "liquid",
+  operatingProfile ? null,
+}:
 let
-  native = import path { system = buildPackages.stdenv.buildPlatform.system; config.allowUnfreePredicate = p: lib.getName p == "ti-pru-cgt"; };
+  native = import path {
+    system = buildPackages.stdenv.buildPlatform.system;
+    config.allowUnfreePredicate = p: lib.getName p == "ti-pru-cgt";
+  };
   compiler = native.callPackage ../ti-pru-cgt/package.nix { };
   pssp = native.fetchgit {
     url = "https://git.ti.com/git/pru-software-support-package/pru-software-support-package.git";
@@ -8,17 +17,39 @@ let
     hash = "sha256-QeC8O9sbdboLFc/CBdieqJ6lMKXjnW6Ad98IZZ1Rmmo=";
   };
 in
-assert lib.assertMsg (operatingProfile == null || (profile == "hybrid" && builtins.elem operatingProfile [ "hybrid" "hybrid-test" ])) "operating selector requires Hybrid wiring";
-assert lib.assertMsg (builtins.elem profile [ "liquid" "hybrid" ]) "PRU firmware requires a hardware profile";
+assert lib.assertMsg (
+  operatingProfile == null
+  || (
+    profile == "hybrid"
+    && builtins.elem operatingProfile [
+      "hybrid"
+      "hybrid-test"
+    ]
+  )
+) "operating selector requires Hybrid wiring";
+assert lib.assertMsg (builtins.elem profile [
+  "liquid"
+  "hybrid"
+]) "PRU firmware requires a hardware profile";
 native.stdenvNoCC.mkDerivation {
   pname = "fill-station-pru-${profile}";
   version = "1";
   src = ../../../../fill-station/pru;
   hardwareSource = ../../../../fill-station/hardware;
-  nativeBuildInputs = [ native.gnumake native.python3 native.stdenv.cc native.removeReferencesTo ];
+  nativeBuildInputs = [
+    native.gnumake
+    native.python3
+    native.stdenv.cc
+    native.removeReferencesTo
+  ];
   buildPhase = ''
     runHook preBuild
-    python3 "$hardwareSource/compiler.py" ${if operatingProfile == null then "--profile ${profile}" else "--operating-profile ${operatingProfile}"} --output generated
+    python3 "$hardwareSource/compiler.py" ${
+      if operatingProfile == null then
+        "--profile ${profile}"
+      else
+        "--operating-profile ${operatingProfile}"
+    } --output generated
     for core in 0 1; do
       mask=$(python3 - "$core" <<'PY'
     import json,sys

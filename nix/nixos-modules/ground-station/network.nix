@@ -22,14 +22,22 @@ in
     networking.firewall = {
       enable = true;
       interfaces = lib.genAttrs cfg.lanInterfaces (_: {
-        allowedTCPPorts = [ 22 cfg.webPort ];
+        allowedTCPPorts = [
+          22
+          cfg.webPort
+        ];
       });
     };
     systemd.network.wait-online.enable = false;
     services.openssh = {
       enable = true;
       openFirewall = false;
-      listenAddresses = [ { addr = if hasLan then "0.0.0.0" else "127.0.0.1"; port = 22; } ];
+      listenAddresses = [
+        {
+          addr = if hasLan then "0.0.0.0" else "127.0.0.1";
+          port = 22;
+        }
+      ];
       settings = {
         PasswordAuthentication = false;
         KbdInteractiveAuthentication = false;

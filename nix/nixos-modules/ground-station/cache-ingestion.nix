@@ -1,13 +1,19 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.groundStation.cache.ingestion;
   account = "ground-cache";
   daemonStore = "unix:///nix/var/nix/daemon-socket/socket";
-  validArchiveId = cfg.archiveId != null
-    && builtins.match "[A-Za-z0-9][A-Za-z0-9._-]{0,127}" cfg.archiveId != null;
-  barePublicKey = key: builtins.match
-    "(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh.com|sk-ecdsa-sha2-nistp256@openssh.com) [A-Za-z0-9+/]+={0,3}( [^\r\n]*)?"
-    key != null;
+  validArchiveId =
+    cfg.archiveId != null && builtins.match "[A-Za-z0-9][A-Za-z0-9._-]{0,127}" cfg.archiveId != null;
+  barePublicKey =
+    key:
+    builtins.match "(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh.com|sk-ecdsa-sha2-nistp256@openssh.com) [A-Za-z0-9+/]+={0,3}( [^\r\n]*)?" key
+    != null;
   receiver = pkgs.callPackage ../../packages/crt/platform-cache-receiver/package.nix {
     nix = config.nix.package;
   };
@@ -75,16 +81,26 @@ in
 
   config = lib.mkIf cfg.enable {
     assertions = [
-      { assertion = cfg.trustedDeveloperAccessReviewed;
-        message = "ground-station cache ingestion requires review of effectively administrative developer access."; }
-      { assertion = cfg.authorizedKeys != [ ];
-        message = "ground-station cache ingestion requires explicit nonempty public keys."; }
-      { assertion = lib.all barePublicKey cfg.authorizedKeys;
-        message = "ground-station cache ingestion accepts only bare single-line public keys without caller key options."; }
-      { assertion = validArchiveId;
-        message = "ground-station cache ingestion requires an explicit stable archive ID (1-128 safe characters, starting alphanumeric)."; }
-      { assertion = config.groundStation.cache.enable && config.groundStation.cache.signingKeyFile != null;
-        message = "ground-station cache ingestion requires an enabled signed cache and its runtime signing key."; }
+      {
+        assertion = cfg.trustedDeveloperAccessReviewed;
+        message = "ground-station cache ingestion requires review of effectively administrative developer access.";
+      }
+      {
+        assertion = cfg.authorizedKeys != [ ];
+        message = "ground-station cache ingestion requires explicit nonempty public keys.";
+      }
+      {
+        assertion = lib.all barePublicKey cfg.authorizedKeys;
+        message = "ground-station cache ingestion accepts only bare single-line public keys without caller key options.";
+      }
+      {
+        assertion = validArchiveId;
+        message = "ground-station cache ingestion requires an explicit stable archive ID (1-128 safe characters, starting alphanumeric).";
+      }
+      {
+        assertion = config.groundStation.cache.enable && config.groundStation.cache.signingKeyFile != null;
+        message = "ground-station cache ingestion requires an enabled signed cache and its runtime signing key.";
+      }
     ];
 
     users.groups.${account} = { };
@@ -96,9 +112,9 @@ in
       home = cfg.stateDir;
       createHome = false;
       shell = pkgs.bash;
-      openssh.authorizedKeys.keys = map
-        (key: ''restrict,command="${sshWrapper}/bin/ground-cache-ssh" ${key}'')
-        cfg.authorizedKeys;
+      openssh.authorizedKeys.keys = map (
+        key: ''restrict,command="${sshWrapper}/bin/ground-cache-ssh" ${key}''
+      ) cfg.authorizedKeys;
     };
     # Trusted users can always connect; leave allowed-users (default [ "*" ])
     # unchanged so enabling ingestion does not revoke other local access.

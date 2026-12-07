@@ -1,12 +1,24 @@
 # Live media is separate from the installed station: console access here never
 # enables password SSH or root login in the embedded UM560 system.
-{ lib, pkgs, modulesPath, groundStationSystem, ... }:
+{
+  lib,
+  pkgs,
+  modulesPath,
+  groundStationSystem,
+  ...
+}:
 let
   helper = pkgs.writeShellApplication {
     name = "crt-install-um560";
-    runtimeInputs = [ pkgs.coreutils pkgs.util-linux pkgs.nix pkgs.nixos-install-tools ];
-    text = builtins.replaceStrings [ "@system@" ] [ (toString groundStationSystem) ]
-      (builtins.readFile ../../../tools/platform/install-um560.sh);
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.util-linux
+      pkgs.nix
+      pkgs.nixos-install-tools
+    ];
+    text = builtins.replaceStrings [ "@system@" ] [ (toString groundStationSystem) ] (
+      builtins.readFile ../../../tools/platform/install-um560.sh
+    );
   };
 in
 {
@@ -51,5 +63,8 @@ in
     This media remains a local recovery environment after installation.
   '';
   # Keep serial output available for disposable, NIC-free media boot checks.
-  boot.kernelParams = [ "console=tty0" "console=ttyS0,115200" ];
+  boot.kernelParams = [
+    "console=tty0"
+    "console=ttyS0,115200"
+  ];
 }

@@ -7,7 +7,12 @@
       description = "MQTT frame assembly/publish target Hz; rates above 10 require hardware throughput acceptance.";
     };
     operatingProfile = lib.mkOption {
-      type = lib.types.nullOr (lib.types.enum [ "hybrid" "hybrid-test" ]);
+      type = lib.types.nullOr (
+        lib.types.enum [
+          "hybrid"
+          "hybrid-test"
+        ]
+      );
       default = null;
       description = "Paired operating intent; null retains legacy physical-profile behavior.";
     };
@@ -22,7 +27,10 @@
       description = "Wired Linux interface used for DHCP; verify the CPSW port in the board serial console.";
     };
     buildSystem = lib.mkOption {
-      type = lib.types.enum [ "aarch64-linux" "x86_64-linux" ];
+      type = lib.types.enum [
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
       default = "aarch64-linux";
       description = "Linux machine executing the build tools; the board target remains ARM64 musl.";
     };

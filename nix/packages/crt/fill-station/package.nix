@@ -10,16 +10,32 @@
   mode ? "none",
   operatingProfile ? null,
 }:
-assert lib.assertMsg (operatingProfile == null || (mode == "hybrid" && builtins.elem operatingProfile [ "hybrid" "hybrid-test" ])) "operating selector requires Hybrid Cargo family";
+assert lib.assertMsg (
+  operatingProfile == null
+  || (
+    mode == "hybrid"
+    && builtins.elem operatingProfile [
+      "hybrid"
+      "hybrid-test"
+    ]
+  )
+) "operating selector requires Hybrid Cargo family";
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "fill-station";
   version = "0.1.0";
 
   src = lib.cleanSourceWith {
     src = ../../../../fill-station;
-    filter = path: type:
+    filter =
+      path: type:
       lib.cleanSourceFilter path type
-      && !(type == "directory" && builtins.elem (baseNameOf path) [ "target" ".venv" ]);
+      && !(
+        type == "directory"
+        && builtins.elem (baseNameOf path) [
+          "target"
+          ".venv"
+        ]
+      );
   };
   cargoLock.lockFile = finalAttrs.src + /Cargo.lock;
 

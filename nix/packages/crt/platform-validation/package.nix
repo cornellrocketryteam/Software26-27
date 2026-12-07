@@ -1,9 +1,22 @@
-{ python3, nix, runCommand, writeShellApplication, writeText, settingsFile ? null }:
+{
+  python3,
+  nix,
+  runCommand,
+  writeShellApplication,
+  writeText,
+  settingsFile ? null,
+}:
 let
-  settings = if settingsFile != null then settingsFile else
-    writeText "disabled-daemon-validation.json" (builtins.toJSON {
-      enabled = false; fieldMode = true;
-    });
+  settings =
+    if settingsFile != null then
+      settingsFile
+    else
+      writeText "disabled-daemon-validation.json" (
+        builtins.toJSON {
+          enabled = false;
+          fieldMode = true;
+        }
+      );
   modules = runCommand "platform-validation-python" { } ''
     mkdir -p "$out/tools/platform"
     touch "$out/tools/__init__.py" "$out/tools/platform/__init__.py"

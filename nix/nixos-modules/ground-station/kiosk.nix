@@ -1,18 +1,31 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.groundStation.kiosk;
   cameras = config.groundStation.cameras.enable or false;
-  layoutConfig = pkgs.writeText "ground-display.json" (builtins.toJSON {
-    inherit cameras;
-    port = config.groundStation.network.webPort;
-    browser = "${cfg.browserPackage}/bin/chromium";
-    swaymsg = "${config.programs.sway.package}/bin/swaymsg";
-    inherit (cfg) telemetryOutput commandingOutput;
-    overviewPath = cfg.path;
-  });
+  layoutConfig = pkgs.writeText "ground-display.json" (
+    builtins.toJSON {
+      inherit cameras;
+      port = config.groundStation.network.webPort;
+      browser = "${cfg.browserPackage}/bin/chromium";
+      swaymsg = "${config.programs.sway.package}/bin/swaymsg";
+      inherit (cfg) telemetryOutput commandingOutput;
+      overviewPath = cfg.path;
+    }
+  );
   display = pkgs.linkFarm "ground-station-display" [
-    { name = "index.html"; path = ../../../ground-station/display/index.html; }
-    { name = "tabs.js"; path = ../../../ground-station/display/tabs.js; }
+    {
+      name = "index.html";
+      path = ../../../ground-station/display/index.html;
+    }
+    {
+      name = "tabs.js";
+      path = ../../../ground-station/display/tabs.js;
+    }
   ];
   launcher = pkgs.writeShellScript "ground-station-kiosk" ''
     # Wait briefly for bundled assets; never wait for WAN, cameras or the board.
@@ -67,12 +80,15 @@ in
     };
   };
   config = lib.mkIf cfg.enable {
-    assertions = [ {
-      assertion = config.groundStation.operatorUi.enable
-        && !(lib.hasInfix "//" cfg.path)
-        && lib.all (p: p != "." && p != "..") (lib.splitString "/" cfg.path);
-      message = "ground-station kiosk requires the bundled operator UI and a local path without traversal.";
-    } ];
+    assertions = [
+      {
+        assertion =
+          config.groundStation.operatorUi.enable
+          && !(lib.hasInfix "//" cfg.path)
+          && lib.all (p: p != "." && p != "..") (lib.splitString "/" cfg.path);
+        message = "ground-station kiosk requires the bundled operator UI and a local path without traversal.";
+      }
+    ];
     hardware.graphics.enable = true;
     programs.sway = {
       enable = true;
@@ -83,21 +99,33 @@ in
       enable = true;
       restart = true;
       settings = {
-        initial_session = { command = session; user = "operator"; };
-        default_session = { command = session; user = "operator"; };
+        initial_session = {
+          command = session;
+          user = "operator";
+        };
+        default_session = {
+          command = session;
+          user = "operator";
+        };
       };
     };
     systemd.defaultUnit = "graphical.target";
     services.nginx.virtualHosts.ground-station.locations = {
       "= /station".return = "302 /station/";
-      "^~ /station/" = { alias = "${display}/"; index = "index.html"; };
+      "^~ /station/" = {
+        alias = "${display}/";
+        index = "index.html";
+      };
     };
     system.build.groundStationDisplay = display;
     system.build.groundStationSwayConfig = swayConfig;
     systemd.services.greetd = {
       wants = [ "nginx.service" ];
       after = [ "nginx.service" ];
-      serviceConfig = { Restart = lib.mkForce "always"; RestartSec = 3; };
+      serviceConfig = {
+        Restart = lib.mkForce "always";
+        RestartSec = 3;
+      };
       unitConfig.StartLimitIntervalSec = 0;
     };
   };

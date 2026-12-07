@@ -7,9 +7,19 @@ let
   '';
 in
 {
-  boot.initrd.systemd.contents = lib.listToAttrs (map
-    (terminal: lib.nameValuePair "/etc/terminfo/${terminal}" {
-      source = lib.mkForce "${terminfo}/${terminal}";
-    })
-    [ "l/linux" "v/vt100" "v/vt102" "v/vt220" ]);
+  boot.initrd.systemd.contents = lib.listToAttrs (
+    map
+      (
+        terminal:
+        lib.nameValuePair "/etc/terminfo/${terminal}" {
+          source = lib.mkForce "${terminfo}/${terminal}";
+        }
+      )
+      [
+        "l/linux"
+        "v/vt100"
+        "v/vt102"
+        "v/vt220"
+      ]
+  );
 }

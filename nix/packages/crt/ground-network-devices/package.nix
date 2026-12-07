@@ -1,14 +1,39 @@
-{ lib, stdenvNoCC, python3, makeWrapper, grpcurl }:
+{
+  lib,
+  stdenvNoCC,
+  python3,
+  makeWrapper,
+  grpcurl,
+}:
 stdenvNoCC.mkDerivation {
   pname = "ground-network-devices";
   version = "1";
   src = lib.fileset.toSource {
     root = ../../../../ground-station/network-devices;
-    fileset = lib.fileset.unions (map (name: ../../../../ground-station/network-devices + "/${name}") [
-      "service.py" "shelly.py" "wan.py" "inspect_omada.py" "omada_snmp.py" "omada_monitor.py" "omada_poe.py" "omada_radio.py" "ecoflow_probe.py" "ecoflow_monitor.py" "ecoflow_ac.py" "ecoflow_ac_control.py" "starlink_probe.py" "starlink_monitor.py" "inventory.json"
-    ]);
+    fileset = lib.fileset.unions (
+      map (name: ../../../../ground-station/network-devices + "/${name}") [
+        "service.py"
+        "shelly.py"
+        "wan.py"
+        "inspect_omada.py"
+        "omada_snmp.py"
+        "omada_monitor.py"
+        "omada_poe.py"
+        "omada_radio.py"
+        "ecoflow_probe.py"
+        "ecoflow_monitor.py"
+        "ecoflow_ac.py"
+        "ecoflow_ac_control.py"
+        "starlink_probe.py"
+        "starlink_monitor.py"
+        "inventory.json"
+      ]
+    );
   };
-  nativeBuildInputs = [ python3 makeWrapper ];
+  nativeBuildInputs = [
+    python3
+    makeWrapper
+  ];
   dontConfigure = true;
   dontBuild = true;
   doCheck = true;

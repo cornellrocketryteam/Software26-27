@@ -6,8 +6,13 @@ buildNpmPackage {
   # Never import a workstation's dependencies, generated assets or Git data.
   src = lib.cleanSourceWith {
     src = ../../../../Ground_Station_UI;
-    filter = path: type:
-      !(builtins.elem (baseNameOf path) [ "node_modules" "dist" ".git" ]);
+    filter =
+      path: _type:
+      !(builtins.elem (baseNameOf path) [
+        "node_modules"
+        "dist"
+        ".git"
+      ]);
   };
 
   # Verified from this repository's package-lock.json using fetchNpmDeps.

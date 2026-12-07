@@ -1,4 +1,15 @@
-{ lib, python3, nix, git, openssh, bash, coreutils, gawk, runCommand, writeShellApplication }:
+{
+  lib,
+  python3,
+  nix,
+  git,
+  openssh,
+  bash,
+  coreutils,
+  gawk,
+  runCommand,
+  writeShellApplication,
+}:
 let
   source = lib.fileset.toSource {
     root = ../../../..;
@@ -16,7 +27,14 @@ let
 in
 writeShellApplication {
   name = "crt-platform";
-  runtimeInputs = [ nix git openssh bash coreutils gawk ];
+  runtimeInputs = [
+    nix
+    git
+    openssh
+    bash
+    coreutils
+    gawk
+  ];
   text = ''
     exec ${python3}/bin/python3 -I -c 'import sys; sys.argv[0] = "crt-platform"; sys.path.insert(0, "${modules}"); from tools.platform.entry import main; sys.exit(main())' "$@"
   '';
