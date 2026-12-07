@@ -1,6 +1,6 @@
-use rumqttc::{Client, MqttOptions, QoS};
-use smol::Timer;
-use smol::lock::Mutex;
+use rumqttc::{AsyncClient, ConnectionError, MqttOptions, QoS};
+use tokio::sync::Mutex;
+use tokio::time::sleep;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tracing::{debug, error, info, warn};
@@ -70,27 +70,27 @@ pub async fn start_mqtt_publisher(
     let mut mqttoptions = MqttOptions::new(CLIENT_ID, BROKER_HOST, BROKER_PORT);
     mqttoptions.set_keep_alive(Duration::from_secs(30));
 
-    let (client, mut connection) = Client::new(mqttoptions, 10);
+    let (client, mut eventloop) = AsyncClient::new(mqttoptions, 10);
 
-    // Spawn a dedicated OS thread for the MQTT event loop.
-    // This handles CONNECT, CONNACK, PINGREQ/PINGRESP, and auto-reconnection.
-    std::thread::spawn(move || {
-        for notification in connection.iter() {
-            match notification {
+    // The event loop task handles CONNECT, CONNACK, PINGREQ/PINGRESP, and auto-reconnection.
+    tokio::spawn(async move {
+        loop {
+            match eventloop.poll().await {
                 Ok(event) => {
                     debug!("MQTT event: {:?}", event);
                 }
+                Err(ConnectionError::RequestsDone) => break,
                 Err(e) => {
                     error!("MQTT connection error: {} — will auto-reconnect", e);
                     // Sleep briefly to avoid busy-looping on persistent errors
-                    std::thread::sleep(Duration::from_secs(2));
+                    sleep(Duration::from_secs(2)).await;
                 }
             }
         }
         warn!("MQTT event loop exited");
     });
 
-    info!("MQTT event loop started on background thread");
+    info!("MQTT event loop task started");
 
     let boot_time = Instant::now();
     let mut last_time_generation = 0;
@@ -333,7 +333,7 @@ pub async fn start_mqtt_publisher(
         }
         let elapsed = start.elapsed();
         if elapsed < interval {
-            Timer::after(interval - elapsed).await;
+            sleep(interval - elapsed).await;
         }
     }
 }

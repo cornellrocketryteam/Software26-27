@@ -7,17 +7,17 @@ mod hardware;
 mod mqtt_publisher;
 mod telemetry_rate;
 use anyhow::Result;
-use async_tungstenite::{WebSocketStream, tungstenite};
-use smol::Async;
-use smol::Timer;
-use smol::lock::Mutex;
-use smol::stream::StreamExt;
-use std::net::{TcpListener, TcpStream};
+use futures_util::{SinkExt, StreamExt};
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 #[cfg(any(target_os = "linux", target_os = "android"))]
 use std::time::{SystemTime, UNIX_EPOCH};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::{Mutex, mpsc};
+use tokio::time::sleep;
+use tokio_tungstenite::{WebSocketStream, tungstenite};
 use tracing::{Instrument, Level, debug, error, info, span, warn};
 use tracing_subscriber::fmt;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -32,6 +32,10 @@ use crate::hardware::Hardware;
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
 use crate::components::ads1015::{Channel, DataRate, Gain};
+
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 // ============================================================================
 // ADC CONFIGURATION - Easy to modify
@@ -102,6 +106,8 @@ const UMBILICAL_READ_TIMEOUT_MS: u64 = 200;
 /// FSW hangs where USB stays up but the flight loop has stalled.
 const TELEM_FRESHNESS_MS: u64 = 3_000;
 
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+
 // ============================================================================
 // SHARED ADC STATE
 // ============================================================================
@@ -110,7 +116,8 @@ const TELEM_FRESHNESS_MS: u64 = 3_000;
 #[cfg(all(feature = "liquid", feature = "hybrid"))]
 compile_error!("features `liquid` and `hybrid` are mutually exclusive; enable at most one");
 
-fn main() -> Result<()> {
+#[tokio::main]
+async fn main() -> Result<()> {
     // Create a log layer for file output
     #[cfg(target_os = "linux")]
     let log_dir = "/tmp/fill-station/logs";
@@ -144,117 +151,108 @@ fn main() -> Result<()> {
         println!("~~~~~~~~~~~~~~~~~~~~~~~~");
     }
 
-    smol::block_on(async {
-        info!("Initializing fill station...");
-        let hardware = Arc::new(Mutex::new(Hardware::new().await?));
+    info!("Initializing fill station...");
+    let hardware = Arc::new(Mutex::new(Hardware::new().await?));
 
-        // Create shared ADC readings state
-        let adc_readings = Arc::new(Mutex::new(AdcReadings::default()));
+    // Create shared ADC readings state
+    let adc_readings = Arc::new(Mutex::new(AdcReadings::default()));
 
-        // Ball-valve command memory; solenoid QD state uses the SV5 driver.
-        let actuator_state = Arc::new(ActuatorState::default());
+    // Ball-valve command memory; solenoid QD state uses the SV5 driver.
+    let actuator_state = Arc::new(ActuatorState::default());
 
-        // Create shared umbilical readings state and command channel
-        let umbilical_readings = Arc::new(Mutex::new(UmbilicalReadings::default()));
-        let (umb_cmd_tx, umb_cmd_rx) = smol::channel::bounded::<String>(8);
+    // Create shared umbilical readings state and command channel
+    let umbilical_readings = Arc::new(Mutex::new(UmbilicalReadings::default()));
+    let (umb_cmd_tx, umb_cmd_rx) = mpsc::channel::<String>(8);
 
-        // Spawn umbilical background task
-        let umb_task_readings = umbilical_readings.clone();
-        if hardware.lock().await.routing_mode.fsw_enabled() {
-            info!("Starting Umbilical monitoring task...");
-            smol::spawn(umbilical_task(umb_task_readings, umb_cmd_rx)).detach();
-        } else {
-            // Closing the receiver rejects all remote commands; none queue for replay.
-            drop(umb_cmd_rx);
-            info!("FSW monitoring and forwarding disabled for Hybrid-test");
-        }
+    // Spawn umbilical background task
+    let umb_task_readings = umbilical_readings.clone();
+    if hardware.lock().await.routing_mode.fsw_enabled() {
+        info!("Starting Umbilical monitoring task...");
+        tokio::spawn(umbilical_task(umb_task_readings, umb_cmd_rx));
+    } else {
+        // Closing the receiver rejects all remote commands; none queue for replay.
+        drop(umb_cmd_rx);
+        info!("FSW monitoring and forwarding disabled for Hybrid-test");
+    }
 
-        // Active client tracker
-        let active_client_count = Arc::new(AtomicUsize::new(0));
+    // Active client tracker
+    let active_client_count = Arc::new(AtomicUsize::new(0));
 
-        // Spawn Safety Monitor Task
-        info!("Starting Safety Monitor task...");
-        let safety_hw = hardware.clone();
-        let safety_counts = active_client_count.clone();
-        let safety_umb_readings = umbilical_readings.clone();
-        let safety_umb_tx = umb_cmd_tx.clone();
-        smol::spawn(safety_monitor_task(
-            safety_hw,
-            safety_counts,
-            safety_umb_readings,
-            safety_umb_tx,
-        ))
-        .detach();
+    // Spawn Safety Monitor Task
+    info!("Starting Safety Monitor task...");
+    let safety_hw = hardware.clone();
+    let safety_counts = active_client_count.clone();
+    let safety_umb_readings = umbilical_readings.clone();
+    let safety_umb_tx = umb_cmd_tx.clone();
+    tokio::spawn(safety_monitor_task(
+        safety_hw,
+        safety_counts,
+        safety_umb_readings,
+        safety_umb_tx,
+    ));
 
-        // Spawn background ADC monitoring task
-        info!(
-            "Starting ADC monitoring task at {} Hz...",
-            ADC_SAMPLE_RATE_HZ
+    // Spawn background ADC monitoring task
+    info!(
+        "Starting ADC monitoring task at {} Hz...",
+        ADC_SAMPLE_RATE_HZ
+    );
+    let adc_task_hw = hardware.clone();
+    let adc_task_readings = adc_readings.clone();
+
+    tokio::spawn(adc_monitoring_task(adc_task_hw, adc_task_readings));
+
+    // Spawn CSV Logger Task
+    let log_hw = hardware.clone();
+    let log_adc = adc_readings.clone();
+    let log_umb = umbilical_readings.clone();
+    tokio::spawn(csv_logger::start_logging(log_hw, log_adc, log_umb, actuator_state.clone()));
+
+    // Spawn MQTT Publisher Task
+    let mqtt_hw = hardware.clone();
+    let mqtt_adc = adc_readings.clone();
+    let mqtt_umb = umbilical_readings.clone();
+    let mqtt_actuators = actuator_state.clone();
+    tokio::spawn(mqtt_publisher::start_mqtt_publisher(
+        mqtt_hw,
+        mqtt_adc,
+        mqtt_umb,
+        mqtt_actuators,
+    ));
+
+    info!("Initializing web socket server...");
+    let listener = TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], 9000))).await?;
+    let host = listener.local_addr()?;
+
+    info!("Server listening on ws://{}", host);
+
+    loop {
+        // Accept incoming connection - don't crash server on error
+        let Ok((stream, peer)) = listener.accept().await else {
+            error!("Failed to accept connection");
+            continue;
+        };
+        let client_ip = peer.ip().to_string();
+
+        // Spawn handler for this connection
+        let span = span!(Level::INFO, "websocket", client_ip);
+        let hw = hardware.clone();
+        let adc = adc_readings.clone();
+        let umb = umbilical_readings.clone();
+        let umb_tx = umb_cmd_tx.clone();
+        let active_clients = active_client_count.clone();
+        let actuators = actuator_state.clone();
+        tokio::spawn(
+            async move {
+                let handshake = tokio_tungstenite::accept_async(stream);
+                let Ok(Ok(stream)) = tokio::time::timeout(HANDSHAKE_TIMEOUT, handshake).await else {
+                    error!("WebSocket handshake failed");
+                    return;
+                };
+                handle_socket(stream, hw, adc, umb, umb_tx, active_clients, actuators).await;
+            }
+            .instrument(span),
         );
-        let adc_task_hw = hardware.clone();
-        let adc_task_readings = adc_readings.clone();
-
-        smol::spawn(adc_monitoring_task(adc_task_hw, adc_task_readings)).detach();
-
-        // Spawn CSV Logger Task
-        let log_hw = hardware.clone();
-        let log_adc = adc_readings.clone();
-        let log_umb = umbilical_readings.clone();
-        smol::spawn(csv_logger::start_logging(log_hw, log_adc, log_umb, actuator_state.clone())).detach();
-
-        // Spawn MQTT Publisher Task
-        let mqtt_hw = hardware.clone();
-        let mqtt_adc = adc_readings.clone();
-        let mqtt_umb = umbilical_readings.clone();
-        let mqtt_actuators = actuator_state.clone();
-        smol::spawn(mqtt_publisher::start_mqtt_publisher(
-            mqtt_hw,
-            mqtt_adc,
-            mqtt_umb,
-            mqtt_actuators,
-        ))
-        .detach();
-
-        info!("Initializing web socket server...");
-        let listener = Async::<TcpListener>::bind(([0, 0, 0, 0], 9000))?;
-        let host = listener.get_ref().local_addr()?;
-
-        info!("Server listening on ws://{}", host);
-
-        loop {
-            // Accept incoming connection - don't crash server on error
-            let Ok((stream, _)) = listener.accept().await else {
-                error!("Failed to accept connection");
-                continue;
-            };
-
-            let client_ip = stream
-                .get_ref()
-                .peer_addr()
-                .map(|s| s.ip().to_string())
-                .unwrap_or("unknown".to_string());
-
-            // Perform WebSocket handshake - don't crash server on error
-            let Ok(stream) = async_tungstenite::accept_async(stream).await else {
-                error!("WebSocket handshake failed");
-                continue;
-            };
-
-            // Spawn handler for this connection
-            let span = span!(Level::INFO, "websocket", client_ip);
-            let hw = hardware.clone();
-            let adc = adc_readings.clone();
-            let umb = umbilical_readings.clone();
-            let umb_tx = umb_cmd_tx.clone();
-            let active_clients = active_client_count.clone();
-            let actuators = actuator_state.clone();
-            smol::spawn(
-                handle_socket(stream, hw, adc, umb, umb_tx, active_clients, actuators)
-                    .instrument(span),
-            )
-            .detach();
-        }
-    })
+    }
 }
 
 /// Handle WebSocket connection lifecycle
@@ -268,11 +266,11 @@ fn operating_profile_report(hw: &Hardware) -> CommandResponse {
 }
 
 async fn handle_socket(
-    mut stream: WebSocketStream<Async<TcpStream>>,
+    mut stream: WebSocketStream<TcpStream>,
     hardware: Arc<Mutex<Hardware>>,
     adc_readings: Arc<Mutex<AdcReadings>>,
     umbilical_readings: Arc<Mutex<UmbilicalReadings>>,
-    umb_cmd_tx: smol::channel::Sender<String>,
+    umb_cmd_tx: mpsc::Sender<String>,
     active_client_count: Arc<AtomicUsize>,
     actuator_state: Arc<ActuatorState>,
 ) {
@@ -311,24 +309,7 @@ async fn handle_socket(
             break;
         }
 
-        // Try to receive a message with timeout
-        let msg_future = stream.next();
-        let timeout_future = Timer::after(poll_interval);
-
-        match smol::future::or(
-            async {
-                match msg_future.await {
-                    Some(msg) => Some(msg),
-                    None => None,
-                }
-            },
-            async {
-                timeout_future.await;
-                None
-            },
-        )
-        .await
-        {
+        match tokio::time::timeout(poll_interval, stream.next()).await.ok().flatten() {
             Some(Ok(Message::Text(message))) => {
                 // Reset heartbeat timer on any valid message
                 last_heartbeat = Instant::now();
@@ -411,7 +392,7 @@ async fn process_message(
     _adc_readings: &Arc<Mutex<AdcReadings>>,
     streaming_enabled: &mut bool,
     fsw_streaming_enabled: &mut bool,
-    umb_cmd_tx: &smol::channel::Sender<String>,
+    umb_cmd_tx: &mpsc::Sender<String>,
     actuator_state: &Arc<ActuatorState>,
 ) -> CommandResponse {
     debug!("Received message: {}", message);
@@ -441,7 +422,7 @@ async fn execute_command(
     hardware: &Arc<Mutex<Hardware>>,
     streaming_enabled: &mut bool,
     fsw_streaming_enabled: &mut bool,
-    umb_cmd_tx: &smol::channel::Sender<String>,
+    umb_cmd_tx: &mpsc::Sender<String>,
     actuator_state: &Arc<ActuatorState>,
 ) -> CommandResponse {
     let missing = hardware
@@ -459,7 +440,7 @@ async fn execute_command(
         },
         Command::Launch => {
             let hw_bg = hardware.clone();
-            smol::spawn(async move {
+            tokio::spawn(async move {
                 info!("Launch sequence started (background)...");
 
                 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -486,7 +467,7 @@ async fn execute_command(
                     }
 
                     // 2. Wait 3 seconds (without lock)
-                    Timer::after(Duration::from_secs(3)).await;
+                    sleep(Duration::from_secs(3)).await;
 
                     // 3. Lock and Turn OFF
                     {
@@ -513,12 +494,11 @@ async fn execute_command(
                 {
                     let _ = hw_bg;
                     warn!("Launch command not supported on this platform");
-                    Timer::after(Duration::from_secs(3)).await;
+                    sleep(Duration::from_secs(3)).await;
                 }
 
                 info!("Launch sequence completed");
-            })
-            .detach();
+            });
 
             info!("Sending FSW Launch command via umbilical");
             match umb_cmd_tx.try_send("<L>".into()) {
@@ -531,7 +511,7 @@ async fn execute_command(
         }
         Command::Ignite => {
             let hw_bg = hardware.clone();
-            smol::spawn(async move {
+            tokio::spawn(async move {
                 info!("Ignition sequence started (background)...");
 
                 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -560,7 +540,7 @@ async fn execute_command(
                     }
 
                     // 2. Wait 3 seconds (without lock)
-                    Timer::after(Duration::from_secs(3)).await;
+                    sleep(Duration::from_secs(3)).await;
 
                     // 3. Lock and Turn OFF
                     {
@@ -588,12 +568,11 @@ async fn execute_command(
                     let _ = hw_bg;
                     warn!("Ignite command not supported on this platform");
                     // Simulate delay for mock
-                    Timer::after(Duration::from_secs(3)).await;
+                    sleep(Duration::from_secs(3)).await;
                 }
 
                 info!("Ignition sequence completed");
-            })
-            .detach();
+            });
 
             CommandResponse::Success
         }
@@ -822,8 +801,8 @@ async fn execute_command(
                 Ok(generation) => {
                     if let Some(ms) = duration_ms.filter(|&ms| ms > 0) {
                         let hw_bg = hardware.clone();
-                        smol::spawn(async move {
-                            Timer::after(Duration::from_millis(ms)).await;
+                        tokio::spawn(async move {
+                            sleep(Duration::from_millis(ms)).await;
                             let hw = hw_bg.lock().await;
                             match hw
                                 .mav()
@@ -835,8 +814,7 @@ async fn execute_command(
                                 Ok(false) => {} // superseded by a later open/close
                                 Err(e) => error!("Failed to auto-close MAV: {}", e),
                             }
-                        })
-                        .detach();
+                        });
                     }
                     CommandResponse::Success
                 }
@@ -1248,9 +1226,17 @@ async fn execute_command(
     }
 }
 
+async fn blocking_io<T: Send + 'static>(
+    work: impl FnOnce() -> std::io::Result<T> + Send + 'static,
+) -> std::io::Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .unwrap_or_else(|panic| Err(std::io::Error::other(panic)))
+}
+
 /// Send JSON response back through WebSocket
 async fn send_response(
-    socket: &mut WebSocketStream<Async<TcpStream>>,
+    socket: &mut WebSocketStream<TcpStream>,
     response: CommandResponse,
 ) -> Result<()> {
     let json = serde_json::to_string(&response)?;
@@ -1266,7 +1252,7 @@ async fn safety_monitor_task(
     hardware: Arc<Mutex<Hardware>>,
     active_client_count: Arc<AtomicUsize>,
     umbilical_readings: Arc<Mutex<UmbilicalReadings>>,
-    umb_cmd_tx: smol::channel::Sender<String>,
+    umb_cmd_tx: mpsc::Sender<String>,
 ) {
     let mut disconnect_start: Option<Instant> = None;
     let mut safety_triggered = false;
@@ -1364,13 +1350,13 @@ async fn safety_monitor_task(
             }
         }
 
-        Timer::after(Duration::from_millis(500)).await;
+        sleep(Duration::from_millis(500)).await;
     }
 }
 
 async fn perform_emergency_shutdown(
     hardware: &Arc<Mutex<Hardware>>,
-    umb_cmd_tx: &smol::channel::Sender<String>,
+    umb_cmd_tx: &mpsc::Sender<String>,
 ) {
     hardware.lock().await.shutdown().await;
 
@@ -1428,7 +1414,7 @@ async fn adc_monitoring_task(
             readings.adc2_captured = Some(adc2_captured);
         }
         drop(readings);
-        Timer::after(interval.saturating_sub(start.elapsed())).await;
+        sleep(interval.saturating_sub(start.elapsed())).await;
     }
 }
 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -1463,7 +1449,7 @@ async fn read_adc(
                     attempt, ADC_MAX_RETRIES, e
                 );
                 if attempt < ADC_MAX_RETRIES {
-                    Timer::after(Duration::from_millis(ADC_RETRY_DELAY_MS)).await;
+                    sleep(Duration::from_millis(ADC_RETRY_DELAY_MS)).await;
                 }
             }
         }
@@ -1480,7 +1466,7 @@ async fn adc_monitoring_task(
     warn!("ADC monitoring not supported on this platform");
     // Just sleep forever
     loop {
-        Timer::after(Duration::from_secs(3600)).await;
+        sleep(Duration::from_secs(3600)).await;
     }
 }
 
@@ -1495,7 +1481,7 @@ async fn adc_monitoring_task(
 #[cfg(any(target_os = "linux", target_os = "android"))]
 async fn umbilical_task(
     umbilical_readings: Arc<Mutex<UmbilicalReadings>>,
-    cmd_rx: smol::channel::Receiver<String>,
+    mut cmd_rx: mpsc::Receiver<String>,
 ) {
     use std::io::Read as _;
     use std::io::Write as _;
@@ -1523,7 +1509,7 @@ async fn umbilical_task(
                     umb.connected = false;
                     umb.last_telem_instant = None;
                 }
-                Timer::after(Duration::from_secs(2)).await;
+                sleep(Duration::from_secs(2)).await;
                 continue;
             }
         };
@@ -1555,7 +1541,7 @@ async fn umbilical_task(
         loop {
             // Send heartbeat if due
             if last_heartbeat_sent.elapsed() >= HEARTBEAT_INTERVAL {
-                let write_result = smol::unblock({
+                let write_result = blocking_io({
                     let mut port_clone = port.try_clone().expect("Failed to clone serial port");
                     move || port_clone.write_all(b"<H>")
                 })
@@ -1570,7 +1556,7 @@ async fn umbilical_task(
             // Check for pending commands to send
             while let Ok(cmd) = cmd_rx.try_recv() {
                 let cmd_bytes = cmd.into_bytes();
-                let write_result = smol::unblock({
+                let write_result = blocking_io({
                     let mut port_clone = port.try_clone().expect("Failed to clone serial port");
                     move || port_clone.write_all(&cmd_bytes)
                 })
@@ -1581,8 +1567,7 @@ async fn umbilical_task(
                 }
             }
 
-            // Read available bytes from serial port (blocking read wrapped in unblock)
-            let read_result = smol::unblock({
+            let read_result = blocking_io({
                 let mut port_clone = port.try_clone().expect("Failed to clone serial port");
                 move || {
                     let mut temp = [0u8; 256];
@@ -1680,7 +1665,7 @@ async fn umbilical_task(
             umb.last_telem_instant = None;
         }
         warn!("Umbilical disconnected, retrying in 2s...");
-        Timer::after(Duration::from_secs(2)).await;
+        sleep(Duration::from_secs(2)).await;
     }
 }
 
@@ -1688,36 +1673,34 @@ async fn umbilical_task(
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
 async fn umbilical_task(
     _umbilical_readings: Arc<Mutex<UmbilicalReadings>>,
-    _cmd_rx: smol::channel::Receiver<String>,
+    _cmd_rx: mpsc::Receiver<String>,
 ) {
     warn!("Umbilical not supported on this platform (no serial port)");
     loop {
-        Timer::after(Duration::from_secs(3600)).await;
+        sleep(Duration::from_secs(3600)).await;
     }
 }
 
 #[cfg(test)]
 mod hardware_command_tests {
     use super::*;
-    #[test]
-    fn unavailable_launch_never_queues_fsw_launch() {
-        smol::block_on(async {
-            let hw = Arc::new(Mutex::new(Hardware::default()));
-            let (tx, rx) = smol::channel::unbounded();
-            let response = execute_command(
-                Command::Launch,
-                &hw,
-                &mut false,
-                &mut false,
-                &tx,
-                &Arc::new(ActuatorState::default()),
-            )
-            .await;
-            let json = serde_json::to_value(response).unwrap();
-            assert_eq!(json["type"], "device_unavailable");
-            assert_eq!(json["devices"], serde_json::json!(["ig1", "ig2"]));
-            assert!(rx.try_recv().is_err());
-        });
+    #[tokio::test]
+    async fn unavailable_launch_never_queues_fsw_launch() {
+        let hw = Arc::new(Mutex::new(Hardware::default()));
+        let (tx, mut rx) = mpsc::channel(8);
+        let response = execute_command(
+            Command::Launch,
+            &hw,
+            &mut false,
+            &mut false,
+            &tx,
+            &Arc::new(ActuatorState::default()),
+        )
+        .await;
+        let json = serde_json::to_value(response).unwrap();
+        assert_eq!(json["type"], "device_unavailable");
+        assert_eq!(json["devices"], serde_json::json!(["ig1", "ig2"]));
+        assert!(rx.try_recv().is_err());
     }
 }
 

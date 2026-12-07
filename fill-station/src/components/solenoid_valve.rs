@@ -1,7 +1,7 @@
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod implementation {
     use anyhow::Result;
-    use async_gpiod::{Chip, Input, LineId, Lines, Options, Output};
+    use tokio_gpiod::{Chip, Input, LineId, Lines, Options, Output};
     use serde::{Deserialize, Serialize};
     use std::sync::atomic::{AtomicBool, Ordering};
 

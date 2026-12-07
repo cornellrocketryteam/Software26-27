@@ -142,7 +142,7 @@ impl PulseOutput {
                 if !path.exists() {
                     std::fs::write(chip.join("export"), channel.to_string())
                         .context("export PWM")?;
-                    smol::Timer::after(std::time::Duration::from_millis(100)).await;
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                 }
                 std::fs::write(path.join("enable"), "0").context("disable PWM")?;
                 // A previous process can leave a longer duty cycle behind.
@@ -162,10 +162,10 @@ impl PulseOutput {
                 bit,
             } => {
                 let (subsystem, core_nr, bit) = (*subsystem, *core, *bit);
-                let core = smol::unblock(move || linux::Core::get(subsystem, core_nr)).await?;
+                let core = tokio::task::spawn_blocking(move || linux::Core::get(subsystem, core_nr)).await??;
                 let command_core = core.clone();
-                smol::unblock(move || command_core.exchange(1, bit, config, config.safe_pulse_us))
-                    .await?;
+                tokio::task::spawn_blocking(move || command_core.exchange(1, bit, config, config.safe_pulse_us))
+                    .await??;
                 Backend::Pru { core, bit }
             }
         };
@@ -187,8 +187,8 @@ impl PulseOutput {
             #[cfg(target_os = "linux")]
             Backend::Epwm(path) => {
                 let path = path.join("duty_cycle");
-                smol::unblock(move || std::fs::write(path, (pulse * 1000).to_string()))
-                    .await
+                tokio::task::spawn_blocking(move || std::fs::write(path, (pulse * 1000).to_string()))
+                    .await?
                     .context("set PWM duty")?;
             }
             #[cfg(target_os = "linux")]
@@ -196,7 +196,7 @@ impl PulseOutput {
                 let core = core.clone();
                 let bit = *bit;
                 let config = self.config;
-                smol::unblock(move || core.exchange(2, bit, config, pulse)).await?;
+                tokio::task::spawn_blocking(move || core.exchange(2, bit, config, pulse)).await??;
             }
             #[cfg(not(target_os = "linux"))]
             Backend::Mock => {
@@ -216,7 +216,7 @@ impl PulseOutput {
                 let bit = *bit;
                 let config = self.config;
                 let pulse = self.pulse.load(std::sync::atomic::Ordering::Relaxed);
-                smol::unblock(move || core.configure(bit, config, pulse, true)).await?;
+                tokio::task::spawn_blocking(move || core.configure(bit, config, pulse, true)).await??;
             }
         }
         self.enabled
@@ -238,7 +238,7 @@ impl PulseOutput {
                 let core = core.clone();
                 let bit = *bit;
                 let config = self.config;
-                smol::unblock(move || core.exchange(4, bit, config, 0)).await?;
+                tokio::task::spawn_blocking(move || core.exchange(4, bit, config, 0)).await??;
             }
         }
         self.enabled
@@ -262,7 +262,7 @@ impl PulseOutput {
                 let core = core.clone();
                 let bit = *bit;
                 let config = self.config;
-                return smol::unblock(move || core.exchange(5, bit, config, 0)).await;
+                return tokio::task::spawn_blocking(move || core.exchange(5, bit, config, 0)).await?;
             }
         }
         #[cfg(not(target_os = "linux"))]
@@ -289,7 +289,7 @@ impl Drop for PulseOutput {
 /// Commit all staged PRU channels only after complete hardware initialization.
 pub async fn arm_pru_outputs() -> Result<()> {
     #[cfg(target_os = "linux")]
-    smol::unblock(linux::arm_all).await?;
+    tokio::task::spawn_blocking(linux::arm_all).await??;
     Ok(())
 }
 #[cfg(target_os = "linux")]
@@ -668,27 +668,25 @@ mod tests {
         assert!(check_reply(&reply, 1, 42, 12).is_err());
     }
     #[cfg(not(target_os = "linux"))]
-    #[test]
-    fn pulse_output_stages_safe_then_enables_and_disables() {
-        smol::block_on(async {
-            let output = PulseOutput::new(
-                &PwmConnection::Pru {
-                    subsystem: 0,
-                    core: 0,
-                    bit: 12,
-                },
-                PulseConfig::mav(),
-            )
-            .await
-            .unwrap();
-            assert!(!output.status().await.unwrap().enabled);
-            assert_eq!(output.status().await.unwrap().pulse_us, 883);
-            output.enable().await.unwrap();
-            output.set_pulse_us(1950).await.unwrap();
-            assert!(output.status().await.unwrap().enabled);
-            assert_eq!(output.status().await.unwrap().pulse_us, 1950);
-            output.disable().await.unwrap();
-            assert!(!output.status().await.unwrap().enabled);
-        });
+    #[tokio::test]
+    async fn pulse_output_stages_safe_then_enables_and_disables() {
+        let output = PulseOutput::new(
+            &PwmConnection::Pru {
+                subsystem: 0,
+                core: 0,
+                bit: 12,
+            },
+            PulseConfig::mav(),
+        )
+        .await
+        .unwrap();
+        assert!(!output.status().await.unwrap().enabled);
+        assert_eq!(output.status().await.unwrap().pulse_us, 883);
+        output.enable().await.unwrap();
+        output.set_pulse_us(1950).await.unwrap();
+        assert!(output.status().await.unwrap().enabled);
+        assert_eq!(output.status().await.unwrap().pulse_us, 1950);
+        output.disable().await.unwrap();
+        assert!(!output.status().await.unwrap().enabled);
     }
 }

@@ -27,20 +27,18 @@ pub struct Mav {
 #[cfg(all(test, not(target_os = "linux")))]
 mod tests {
     use super::*;
-    #[test]
-    fn superseded_timed_close_keeps_the_latest_mav_command() {
-        smol::block_on(async {
-            let mav = Mav::new("23040000.pwm", 1, "test").await.unwrap();
-            assert_eq!(mav.pulse_width_us(), CLOSE_US);
-            let old = mav.open().await.unwrap();
-            let latest = mav.open().await.unwrap();
-            assert!(!mav.close_if_generation(old).await.unwrap());
-            assert!(mav.is_open());
-            assert_eq!(mav.pulse_width_us(), OPEN_US);
-            assert!(mav.close_if_generation(latest).await.unwrap());
-            assert!(!mav.is_open());
-            assert_eq!(mav.pulse_width_us(), CLOSE_US);
-        });
+    #[tokio::test]
+    async fn superseded_timed_close_keeps_the_latest_mav_command() {
+        let mav = Mav::new("23040000.pwm", 1, "test").await.unwrap();
+        assert_eq!(mav.pulse_width_us(), CLOSE_US);
+        let old = mav.open().await.unwrap();
+        let latest = mav.open().await.unwrap();
+        assert!(!mav.close_if_generation(old).await.unwrap());
+        assert!(mav.is_open());
+        assert_eq!(mav.pulse_width_us(), OPEN_US);
+        assert!(mav.close_if_generation(latest).await.unwrap());
+        assert!(!mav.is_open());
+        assert_eq!(mav.pulse_width_us(), CLOSE_US);
     }
 }
 

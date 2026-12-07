@@ -51,15 +51,15 @@ fn mode_parsing_keeps_old_images_compatible_and_rejects_unknown_names() {
     assert_eq!(RoutingMode::parse(Some("liquid")), None);
 }
 
-#[test]
-fn hardware_configuration_checks_profile_family_and_preserves_legacy() {
+#[tokio::test]
+async fn hardware_configuration_checks_profile_family_and_preserves_legacy() {
     use fill_station::hardware::HardwareConfig;
     for selector in ["hybrid", "hybrid-test"] {
         let json = format!(
             r#"{{"version":1,"profile":"hybrid","operating_profile":"{selector}","configured_devices_mask":0,"devices":[]}}"#
         );
         let config = HardwareConfig::parse(&json).unwrap();
-        let hw = smol::block_on(fill_station::hardware::Hardware::from_config(config)).unwrap();
+        let hw = fill_station::hardware::Hardware::from_config(config).await.unwrap();
         assert_eq!(hw.routing_mode, RoutingMode::parse(Some(selector)).unwrap());
         assert!(
             HardwareConfig::parse(
@@ -78,8 +78,8 @@ fn hardware_configuration_checks_profile_family_and_preserves_legacy() {
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
-#[test]
-fn compiler_output_initializes_matching_mock_runtime_and_device_roles() {
+#[tokio::test]
+async fn compiler_output_initializes_matching_mock_runtime_and_device_roles() {
     use fill_station::hardware::{Hardware, HardwareConfig};
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("hardware");
     for name in ["hybrid", "hybrid-test"] {
@@ -95,7 +95,7 @@ fn compiler_output_initializes_matching_mock_runtime_and_device_roles() {
             String::from_utf8_lossy(&output.stderr)
         );
         let config = HardwareConfig::parse(std::str::from_utf8(&output.stdout).unwrap()).unwrap();
-        let hardware = smol::block_on(Hardware::from_config(config)).unwrap();
+        let hardware = Hardware::from_config(config).await.unwrap();
         assert_eq!(
             hardware.routing_mode,
             RoutingMode::parse(Some(name)).unwrap()
@@ -105,7 +105,7 @@ fn compiler_output_initializes_matching_mock_runtime_and_device_roles() {
         assert!(!hardware.has_role("sv3"));
         assert!(!hardware.has_role("sv4"));
         assert!(hardware.has_role("sv5"));
-        let readings = smol::block_on(hardware.output_diagnostics());
+        let readings = hardware.output_diagnostics().await;
         for reading in readings {
             assert_eq!(reading.output, Some(false));
             assert_eq!(reading.continuity, Some(false));
@@ -145,11 +145,11 @@ fn diagnostic_wire_values_distinguish_false_from_unknown() {
     );
 }
 
-#[test]
-fn missing_devices_have_no_diagnostic_claims() {
+#[tokio::test]
+async fn missing_devices_have_no_diagnostic_claims() {
     let hardware = fill_station::hardware::Hardware::default();
     assert_eq!(
-        smol::block_on(hardware.output_diagnostics()),
+        hardware.output_diagnostics().await,
         [fill_station::operating_runtime::OutputDiagnostic::default(); 3]
     );
 }

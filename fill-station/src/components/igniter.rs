@@ -1,8 +1,7 @@
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod implementation {
     use anyhow::Result;
-    use async_gpiod::{Chip, Input, LineId, Lines, Options, Output};
-    use smol::Timer;
+    use tokio_gpiod::{Chip, Input, LineId, Lines, Options, Output};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
