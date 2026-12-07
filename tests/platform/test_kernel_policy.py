@@ -64,6 +64,10 @@ class KernelPolicyTests(unittest.TestCase):
         self.assert_values(dict.fromkeys(builtin, 'y'))
         self.assert_values({'PWM_TIEHRPWM': 'm', 'PWM_TIECAP': 'm'})
 
+    def test_serial_break_cannot_trigger_sysrq(self):
+        self.assertEqual(self.config.get('MAGIC_SYSRQ_SERIAL', 'n'), 'n')
+        self.assert_values({'MAGIC_SYSRQ': 'y'})
+
     def test_deferred_trim_candidates_retained(self):
         self.assert_values(dict.fromkeys(
             ('GREYBUS', 'WWAN', 'USB_SERIAL_WWAN', 'USB_SERIAL_OPTION'), 'm'))
