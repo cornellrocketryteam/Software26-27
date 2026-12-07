@@ -33,6 +33,10 @@ use crate::hardware::Hardware;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 use crate::components::ads1015::{Channel, DataRate, Gain};
 
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 // ============================================================================
 // ADC CONFIGURATION - Easy to modify
 // ============================================================================
