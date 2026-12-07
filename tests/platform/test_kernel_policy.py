@@ -32,6 +32,11 @@ class KernelPolicyTests(unittest.TestCase):
             with self.subTest(symbol=symbol):
                 self.assertEqual(self.config.get(symbol, 'n'), 'n')
 
+    def test_unused_core_drivers_disabled(self):
+        for symbol in ('TI_K3_R5_REMOTEPROC', 'TI_K3_M4_REMOTEPROC', 'TI_ICSSG_PRUETH'):
+            with self.subTest(symbol=symbol):
+                self.assertEqual(self.config.get(symbol, 'n'), 'n')
+
     def test_pru_servo_transport_retained(self):
         expected = {
             'REMOTEPROC': 'y', 'PRU_REMOTEPROC': 'm', 'TI_PRUSS': 'm',
