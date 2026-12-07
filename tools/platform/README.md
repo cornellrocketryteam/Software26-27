@@ -426,8 +426,8 @@ change. See [workflow and partial-result limits](../../docs/operations/offline-c
 
 ### Locked evaluation source trees
 
-`flake-inputs --lock-file flake.lock` computes/checks existing immutable GitHub
-source trees locally without fetching. Add `--pin --dry-run` to preview, then
+`flake-inputs --lock-file flake.lock` computes/checks existing locked source
+trees locally without fetching. Add `--pin --dry-run` to preview, then
 `--pin` to retain the present set with a metadata-only root. Exit 2 reports missing,
 unverified or unsupported sources. This complements recipe pins and does not
 validate a complete offline evaluation/build. See

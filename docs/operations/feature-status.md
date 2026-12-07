@@ -224,6 +224,15 @@ download or full offline build was performed. Source/dependency portable transfe
 full offline evaluation and image builds remain separate work. See
 [source preparation](locked-source-fetch.md).
 
+## Locked sources from any fetcher — December 7
+
+`flake-inputs` and `flake-fetch` now accept any locked input with a SHA256
+`narHash`, so the lock's Codeberg mixos (git) and nixos.org nixpkgs (tarball)
+are covered. `flake-fetch --execute` downloads through `nix flake archive`
+instead of building GitHub tarball URLs. A Mac run restored a deleted Codeberg
+source, pinned the set and passed `flake-inputs` with outbound IP traffic
+blocked. See [source preparation](locked-source-fetch.md).
+
 ## Portable static-input transfer — November 29
 
 `inputs-export` and `inputs-import` now provide explicit local file-cache handoff,

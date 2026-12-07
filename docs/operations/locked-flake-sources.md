@@ -6,10 +6,10 @@ trees separately, without evaluating/fetching the flake or compiling a target.
 
 ## Supported scope
 
-This candidate supports version-7 lock files with immutable GitHub source inputs,
-matching this repository's current lock. It computes each `source` store path from
+This candidate supports version-7 lock files whose locked inputs carry a SHA256
+`narHash`, whatever the fetcher type (GitHub, git, tarball). It computes each `source` store path from
 its SHA256 `narHash` using local Nix hashing, checks local presence/registration,
-and reports unknown input types rather than silently declaring them covered.
+and reports inputs without a `narHash` rather than silently declaring them covered.
 It inspects every non-root node, a conservative superset when follows/unused nodes
 exist. It does not assume that references elsewhere in a build closure retain all
 of Nixpkgs, MixOS, flake-parts or other evaluation sources.
@@ -106,6 +106,6 @@ Reference: [Nix flake source archiving](https://nix.dev/manual/nix/2.31/command-
 
 The separate [locked-source fetch command](locked-source-fetch.md) now provides
 an explicit online preparation stage. `flake-fetch` previews by default;
-`--execute --pin` downloads missing hash-verified immutable GitHub source trees
+`--execute --pin` downloads missing hash-verified locked source trees
 and retains the final checked set. `flake-inputs` remains read-only unless asked
 to pin existing sources. Neither command certifies offline evaluation/builds.

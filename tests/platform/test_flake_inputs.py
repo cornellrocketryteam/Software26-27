@@ -27,12 +27,24 @@ class FlakeInputs(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d,patch.object(flakes,'run',return_value=SRC),patch.object(flakes.os.path,'lexists',return_value=False),patch.object(flakes.offline_pins,'execute',side_effect=AssertionError('pin')):
    result=flakes.execute(self.fixture(d),Path(d)/'state',pin=True)
   self.assertEqual(result['assessment'],'missing_locked_sources');self.assertFalse(result['retained'])
- def test_unknown_types_are_not_silently_covered(self):
-  data=lock();data['nodes']['dep']['locked']['type']='path'
-  with tempfile.TemporaryDirectory() as d:
-   path=Path(d)/'flake.lock';path.write_text(json.dumps(data))
-   with patch.object(flakes,'run',side_effect=AssertionError('network')):result=flakes.execute(path,Path(d)/'state')
-  self.assertEqual(result['assessment'],'unsupported_inputs');self.assertTrue(result['unsupportedInputs'])
+ def test_inputs_without_nar_hash_are_not_silently_covered(self):
+  for locked in [{'type':'git','url':'https://codeberg.org/fixture/dep','rev':'a'*40},{**lock()['nodes']['dep']['locked'],'name':'renamed'}]:
+   data=lock();data['nodes']['dep']['locked']=locked
+   with tempfile.TemporaryDirectory() as d:
+    path=Path(d)/'flake.lock';path.write_text(json.dumps(data))
+    with patch.object(flakes,'run',side_effect=AssertionError('network')):result=flakes.execute(path,Path(d)/'state')
+   self.assertEqual(result['assessment'],'unsupported_inputs');self.assertEqual(result['unsupportedInputs'],['dep'])
+ def test_non_github_fetchers_use_the_same_nar_hash_path(self):
+  for locked in [{'type':'git','url':'https://codeberg.org/fixture/dep','ref':'refs/heads/main','rev':'a'*40,'narHash':HASH},
+                 {'type':'tarball','url':'https://releases.nixos.org/fixture/nixexprs.tar.zst','narHash':HASH}]:
+   data=lock();data['nodes']['dep']['locked']=locked;calls=[]
+   def run(args,**kwargs):
+    calls.append(args);return SRC if '--print-fixed-path' in args else ''
+   with tempfile.TemporaryDirectory() as d,patch.object(flakes,'run',side_effect=run),patch.object(flakes.os.path,'lexists',return_value=True):
+    path=Path(d)/'flake.lock';path.write_text(json.dumps(data))
+    result=flakes.execute(path,Path(d)/'state')
+   self.assertEqual(result['assessment'],'locked_sources_present');self.assertEqual(result['inputs'],[{'node':'dep','storePath':SRC}])
+   self.assertIn(HASH,calls[0])
  def test_registration_failure_is_unverifiable(self):
   with tempfile.TemporaryDirectory() as d,patch.object(flakes,'run',side_effect=[SRC,PlatformError('daemon')]),patch.object(flakes.os.path,'lexists',return_value=True):
    result=flakes.execute(self.fixture(d),Path(d)/'state',pin=True)

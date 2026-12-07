@@ -1,13 +1,22 @@
-"""Explicit hash-verified GitHub source downloads; no target evaluation or build."""
+"""Hash-verified locked source downloads through `nix flake archive`; no target evaluation or build."""
 import hashlib
 import json
 from pathlib import Path
-import re
-import time
 from . import flake_inputs, offline_audit
 from .runtime import PlatformError
 
 run = offline_audit.bounded_run
+
+
+def archived_paths(tree):
+    """Store paths of every input in `nix flake archive --json` output, excluding the flake itself."""
+    paths = set()
+    pending = list(tree.get('inputs', {}).values())
+    while pending:
+        node = pending.pop()
+        paths.add(node['path'])
+        pending.extend(node.get('inputs', {}).values())
+    return paths
 
 
 def execute(lock_file, state, *, execute=False, pin=False, timeout_seconds=600):
@@ -18,22 +27,14 @@ def execute(lock_file, state, *, execute=False, pin=False, timeout_seconds=600):
     digest = hashlib.sha256(raw).hexdigest()
     initial = flake_inputs.execute(lock_file, state, expected_lock_sha256=digest)
     if initial['unsupportedInputs'] or initial['unverifiedPaths'] or initial['assessment'] not in ('locked_sources_present', 'missing_locked_sources'):
-        raise PlatformError('Source fetch needs a supported, verifiable locked GitHub graph; inspect flake-inputs')
+        raise PlatformError('Source fetch needs a supported, verifiable locked graph; inspect flake-inputs')
     data = json.loads(raw)
     planned = {}
-    component = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\Z')
-    allowed = {'type', 'owner', 'repo', 'rev', 'narHash', 'lastModified', 'host', 'name'}
-    # Validate every source before any download, even already-present inputs.
     for record in initial['inputs']:
-        locked = data['nodes'][record['node']]['locked']
-        if set(locked) - allowed or locked.get('host', 'github.com') != 'github.com':
-            raise PlatformError('Only ordinary public github.com lock records are supported for fetching')
-        if any(not isinstance(locked.get(key), str) or not component.fullmatch(locked[key]) for key in ('owner', 'repo')):
-            raise PlatformError('Invalid GitHub owner/repository in lock record')
         if record['storePath'] in initial['missingPaths']:
             planned.setdefault(record['storePath'], {
-                'node': record['node'], 'storePath': record['storePath'], 'expectedHash': locked['narHash'],
-                'url': f'https://api.github.com/repos/{locked["owner"]}/{locked["repo"]}/tarball/{locked["rev"]}',
+                'node': record['node'], 'storePath': record['storePath'],
+                'expectedHash': data['nodes'][record['node']]['locked']['narHash'],
             })
     def unchanged():
         if flake_inputs.read_lock(lock_file) != raw:
@@ -44,35 +45,30 @@ def execute(lock_file, state, *, execute=False, pin=False, timeout_seconds=600):
               'fetchedPaths': [], 'remainingMissingPaths': initial['missingPaths'],
               'assessment': initial['assessment'], 'prepared': False, 'retained': False, 'pin': None,
               'offlineEvaluationValidated': False, 'offlineBuildValidated': False,
-              'scope': 'locked GitHub source preparation only; no evaluation, compilation, activation or global configuration change'}
+              'scope': 'locked flake source preparation only; no evaluation, compilation, activation or global configuration change'}
     if not execute:
         return result
-    deadline = time.monotonic() + timeout_seconds
-    for source in planned.values():
-        unchanged()
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            result.update(fetchFailed=True, fetchFailure='fetch_budget_exhausted')
-            break
+    if planned:
         result['fetchAttempted'] = True
         try:
-            output = run(['nix', '--extra-experimental-features', 'nix-command',
-                          'store', 'prefetch-file', '--store', 'daemon', '--json', '--unpack',
-                          '--name', 'source', '--hash-type', 'sha256', '--expected-hash', source['expectedHash'],
+            # Nix fetches each input from the origin its lock record names and refuses
+            # any whose contents do not match the locked narHash. A stale lock fails
+            # instead of being re-resolved, and nothing is built.
+            output = run(['nix', '--extra-experimental-features', 'nix-command flakes',
+                          'flake', 'archive', '--store', 'daemon', '--json',
+                          '--no-update-lock-file', '--no-write-lock-file',
                           '--option', 'substituters', '', '--option', 'builders', '', '--option', 'max-jobs', '0',
                           '--option', 'flake-registry', '', '--option', 'connect-timeout', '5',
-                          '--option', 'stalled-download-timeout', '15', source['url']],
-                         timeout=remaining, output_limit=65536)
+                          '--option', 'stalled-download-timeout', '15', str(lock_file.parent)],
+                         timeout=timeout_seconds, output_limit=1024 * 1024)
             value = json.loads(output)
-            if not isinstance(value, dict) or value.get('hash') != source['expectedHash'] or value.get('storePath') != source['storePath']:
-                raise PlatformError('Unexpected fetched source identity')
-            result['fetchedPaths'].append(source['storePath'])
-        except (PlatformError, ValueError, UnicodeError):
+            if not isinstance(value, dict) or not set(planned) <= archived_paths(value):
+                raise PlatformError('Unexpected archived source identity')
+            result['fetchedPaths'] = sorted(planned)
+        except (PlatformError, ValueError, UnicodeError, KeyError, TypeError, AttributeError):
             # Partial verified imports remain in the store. Do not expose Nix's
-            # upstream diagnostic contents or silently fall back to another origin.
+            # upstream diagnostic contents.
             result.update(fetchFailed=True, fetchFailure='download_or_identity_check_failed')
-            break
-        unchanged()
     unchanged()
     final = flake_inputs.execute(lock_file, state, expected_lock_sha256=digest)
     result.update(remainingMissingPaths=final['missingPaths'], unverifiedPaths=final['unverifiedPaths'], assessment=final['assessment'])

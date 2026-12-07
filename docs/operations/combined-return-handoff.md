@@ -349,7 +349,7 @@ commanding; cloud receipt is not proof of device sample freshness.
 Before disconnecting the mini PC from internet, see
 [locked-source fetch](locked-source-fetch.md). Preview `./scripts/platform
 flake-fetch --lock-file flake.lock`, then explicitly run with `--execute --pin`
-and inspect the receipt. This prepares locked GitHub source trees only; continue
+and inspect the receipt. This prepares locked flake source trees only; continue
 the existing static dependency/cache checks and actual offline build gate.
 
 ## Portable prepared inputs for the offline PC

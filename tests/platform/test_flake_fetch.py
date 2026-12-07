@@ -10,6 +10,8 @@ from tools.platform import flake_fetch as fetch
 from tools.platform.runtime import PlatformError
 SRC='/nix/store/'+'d'*32+'-source'
 HASH='sha256-'+('A'*43)+'='
+SELF='/nix/store/'+'s'*32+'-source'
+def archive(*paths):return json.dumps({'path':SELF,'inputs':{f'in{i}':{'path':p,'inputs':{}} for i,p in enumerate(paths)}})
 
 class FlakeFetch(unittest.TestCase):
     def fixture(self, directory):
@@ -37,15 +39,16 @@ class FlakeFetch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path=self.fixture(d);calls=[]
             def run(args,**kwargs):
-                calls.append(args);return json.dumps({'hash':HASH,'storePath':SRC})
+                calls.append(args);return archive(SRC)
             with patch.object(fetch.flake_inputs,'execute',side_effect=[self.report(),self.report(True),self.report(True,retained=True,pin={'root':'fixture'})]),patch.object(fetch,'run',side_effect=run):
                 result=fetch.execute(path,Path(d)/'state',execute=True,pin=True)
             self.assertTrue(result['prepared']);self.assertTrue(result['retained'])
             self.assertFalse(result['offlineEvaluationValidated']);self.assertFalse(result['offlineBuildValidated'])
             command=calls[0]
-            self.assertIn('--unpack',command);self.assertEqual(command[command.index('--expected-hash')+1],HASH)
-            self.assertIn('https://api.github.com/repos/fixture/dep/tarball/'+'a'*40,command)
-            self.assertNotIn('build',command)
+            self.assertEqual(command[command.index('flake')+1],'archive')
+            self.assertIn('--no-update-lock-file',command);self.assertEqual(command[-1],str(path.parent))
+            self.assertEqual(command[command.index('max-jobs')+1],'0')
+            self.assertEqual(result['fetchedPaths'],[SRC])
 
     def test_partial_failure_no_pin_or_false_success(self):
         with tempfile.TemporaryDirectory() as d:
@@ -55,11 +58,11 @@ class FlakeFetch(unittest.TestCase):
             self.assertFalse(result['prepared']);self.assertTrue(result['fetchFailed'])
             self.assertIsNone(result['pin']);self.assertEqual(audit.call_count,2)
 
-    def test_wrong_reported_hash_or_path_refused(self):
-        for output in [{'hash':'bad','storePath':SRC},{'hash':HASH,'storePath':'/tmp/wrong'},{}]:
+    def test_archive_without_planned_source_refused(self):
+        for output in [archive('/nix/store/'+'w'*32+'-source'),json.dumps({'path':SRC}),'[]','{"inputs":{"x":{}}}','not json']:
             with tempfile.TemporaryDirectory() as d:
                 path=self.fixture(d)
-                with patch.object(fetch.flake_inputs,'execute',side_effect=[self.report(),self.report(True)]),patch.object(fetch,'run',return_value=json.dumps(output)):
+                with patch.object(fetch.flake_inputs,'execute',side_effect=[self.report(),self.report(True)]),patch.object(fetch,'run',return_value=output):
                     result=fetch.execute(path,Path(d),execute=True)
                 self.assertTrue(result['fetchFailed']);self.assertFalse(result['prepared'])
 
@@ -67,16 +70,16 @@ class FlakeFetch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path=self.fixture(d)
             def run(*args,**kwargs):
-                path.write_text('{}');return json.dumps({'hash':HASH,'storePath':SRC})
+                path.write_text('{}');return archive(SRC)
             with patch.object(fetch.flake_inputs,'execute',return_value=self.report()) as audit,patch.object(fetch,'run',side_effect=run):
                 with self.assertRaisesRegex(PlatformError,'changed'):fetch.execute(path,Path(d),execute=True,pin=True)
             self.assertEqual(audit.call_count,1)
 
-    def test_nonpublic_or_malformed_repo_rejected_before_fetch(self):
-        for owner,host in [('bad/owner','github.com'),('fixture','internal.invalid')]:
+    def test_unsupported_or_unverifiable_graph_rejected_before_fetch(self):
+        for extra in [{'unsupportedInputs':['dep']},{'unverifiedPaths':[SRC]},{'assessment':'unverifiable'}]:
             with tempfile.TemporaryDirectory() as d:
-                path=self.fixture(d);data=json.loads(path.read_text());data['nodes']['dep']['locked'].update(owner=owner,host=host);path.write_text(json.dumps(data));self.digest=hashlib.sha256(path.read_bytes()).hexdigest()
-                with patch.object(fetch.flake_inputs,'execute',return_value=self.report()),patch.object(fetch,'run',side_effect=AssertionError('fetch')):
+                path=self.fixture(d)
+                with patch.object(fetch.flake_inputs,'execute',return_value={**self.report(),**extra}),patch.object(fetch,'run',side_effect=AssertionError('fetch')):
                     with self.assertRaises(PlatformError):fetch.execute(path,Path(d),execute=True)
 
     def test_cli_preview_skips_unrelated_config_and_execute_failure_is_nonzero(self):
