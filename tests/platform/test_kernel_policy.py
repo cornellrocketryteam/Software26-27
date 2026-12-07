@@ -75,6 +75,15 @@ class KernelPolicyTests(unittest.TestCase):
     def test_crash_log_backend_builtin(self):
         self.assert_values({'PSTORE': 'y', 'PSTORE_RAM': 'y', 'PSTORE_CONSOLE': 'y'})
 
+    def test_hardening_enabled(self):
+        self.assert_values(dict.fromkeys(
+            ('FORTIFY_SOURCE', 'HARDENED_USERCOPY', 'HARDENED_USERCOPY_DEFAULT_ON',
+             'RANDOMIZE_KSTACK_OFFSET', 'RANDOMIZE_KSTACK_OFFSET_DEFAULT', 'SYN_COOKIES',
+             'ARM64_SW_TTBR0_PAN', 'STRICT_DEVMEM', 'IO_STRICT_DEVMEM'), 'y'))
+        for symbol in ('USER_NS', 'LEGACY_TIOCSTI'):
+            with self.subTest(symbol=symbol):
+                self.assertEqual(self.config.get(symbol, 'n'), 'n')
+
 
 if __name__ == '__main__':
     unittest.main()
