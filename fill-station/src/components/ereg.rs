@@ -204,26 +204,24 @@ impl EregController {
 #[cfg(all(test, not(target_os = "linux")))]
 mod tests {
     use super::*;
-    #[test]
-    fn angle_mapping_and_shutdown_use_the_configured_pulses() {
-        smol::block_on(async {
-            let timing = PulseConfig { period_ns: 20_000_000, min_pulse_us: 900,
-                max_pulse_us: 2100, safe_pulse_us: 1000 };
-            let config = EregConfig { period_us: 20_000, min_pulse_us: 900,
-                max_pulse_us: 2100, ..EregConfig::DEFAULT };
-            let ereg = Ereg::with_pwm(&PwmConnection::Pru { subsystem: 0, core: 1, bit: 12 },
-                "test", config, timing).await.unwrap();
-            assert_eq!(ereg.pulse_width_us(), 1000);
-            ereg.set_angle_degrees(-10.0).await.unwrap();
-            assert_eq!(ereg.pulse_width_us(), 900);
-            ereg.set_angle_degrees(45.0).await.unwrap();
-            assert_eq!(ereg.pulse_width_us(), 1500);
-            ereg.set_angle_degrees(100.0).await.unwrap();
-            assert_eq!(ereg.pulse_width_us(), 2100);
-            assert!(ereg.set_angle_degrees(f32::NAN).await.is_err());
-            assert_eq!(ereg.pulse_width_us(), 2100);
-            ereg.park_safe().await.unwrap();
-            assert_eq!(ereg.pulse_width_us(), 1000);
-        });
+    #[tokio::test]
+    async fn angle_mapping_and_shutdown_use_the_configured_pulses() {
+        let timing = PulseConfig { period_ns: 20_000_000, min_pulse_us: 900,
+            max_pulse_us: 2100, safe_pulse_us: 1000 };
+        let config = EregConfig { period_us: 20_000, min_pulse_us: 900,
+            max_pulse_us: 2100, ..EregConfig::DEFAULT };
+        let ereg = Ereg::with_pwm(&PwmConnection::Pru { subsystem: 0, core: 1, bit: 12 },
+            "test", config, timing).await.unwrap();
+        assert_eq!(ereg.pulse_width_us(), 1000);
+        ereg.set_angle_degrees(-10.0).await.unwrap();
+        assert_eq!(ereg.pulse_width_us(), 900);
+        ereg.set_angle_degrees(45.0).await.unwrap();
+        assert_eq!(ereg.pulse_width_us(), 1500);
+        ereg.set_angle_degrees(100.0).await.unwrap();
+        assert_eq!(ereg.pulse_width_us(), 2100);
+        assert!(ereg.set_angle_degrees(f32::NAN).await.is_err());
+        assert_eq!(ereg.pulse_width_us(), 2100);
+        ereg.park_safe().await.unwrap();
+        assert_eq!(ereg.pulse_width_us(), 1000);
     }
 }

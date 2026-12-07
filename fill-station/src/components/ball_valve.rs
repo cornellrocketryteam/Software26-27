@@ -1,9 +1,9 @@
 use anyhow::{Result, bail};
-use smol::Timer;
+use tokio::time::sleep;
 use std::time::Duration;
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
-use async_gpiod::{Chip, LineId, Lines, Options, Output};
+use tokio_gpiod::{Chip, LineId, Lines, Options, Output};
 
 // Time to hold ON_OFF high to ensure valve movement (default 3 seconds) - No longer used in new fast sequences
 // const VALVE_ACTUATION_TIME: Duration = Duration::from_secs(3);
@@ -58,7 +58,7 @@ impl BallValve {
         // 1. Ensure ON_OFF is LOW
         self.set_on_off_internal(false).await?;
         
-        Timer::after(Duration::from_millis(100)).await;
+        sleep(Duration::from_millis(100)).await;
         
         // 2. Set Signal to HIGH (Open)
         self.set_signal_internal(true).await?;
@@ -74,7 +74,7 @@ impl BallValve {
         // 1. Ensure ON_OFF is LOW
         self.set_on_off_internal(false).await?;
         
-        Timer::after(Duration::from_millis(100)).await;
+        sleep(Duration::from_millis(100)).await;
         
         // 2. Set Signal to LOW (Close)
         self.set_signal_internal(false).await?;

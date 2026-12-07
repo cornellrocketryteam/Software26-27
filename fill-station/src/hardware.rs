@@ -12,7 +12,7 @@ use crate::components::{
 use anyhow::{Context, Result, bail};
 use crate::operating_runtime::{RoutingMode, OutputDiagnostic};
 #[cfg(any(target_os = "linux", target_os = "android"))]
-use async_gpiod::Chip;
+use tokio_gpiod::Chip;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 include!(concat!(env!("OUT_DIR"), "/hardware_config.rs"));
@@ -314,29 +314,27 @@ impl Hardware {
 #[cfg(test)]
 mod configuration_tests {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    #[test]
-    fn qd_is_distinct_but_reachable_by_sv5_and_shutdown_deenergizes() {
-        smol::block_on(async {
-            let config=HardwareConfig::parse(r#"{"version":1,"profile":"hybrid","configured_devices_mask":256,"devices":[{"id":"qd","type":"quick_disconnect","role":"sv5","connections":{"control":{"chip":"gpiochip2","line":48},"sense":{"chip":"gpiochip2","line":46}},"settings":{"valve_type":"normally_closed"}}]}"#).unwrap();
-            let hw=Hardware::from_config(config).await.unwrap();
-            assert!(!hw.solenoids.contains_key("qd"));
-            assert!(hw.quick_disconnects.contains_key("qd"));
-            let qd=hw.quick_disconnect("sv5").unwrap();
-            assert!(!qd.is_open().await.unwrap());
-            hw.solenoid("sv5").unwrap().set_open(true).await.unwrap();
-            assert!(qd.is_open().await.unwrap());
-            hw.shutdown().await;
-            assert!(!qd.is_open().await.unwrap());
-        });
+    #[tokio::test]
+    async fn qd_is_distinct_but_reachable_by_sv5_and_shutdown_deenergizes() {
+        let config=HardwareConfig::parse(r#"{"version":1,"profile":"hybrid","configured_devices_mask":256,"devices":[{"id":"qd","type":"quick_disconnect","role":"sv5","connections":{"control":{"chip":"gpiochip2","line":48},"sense":{"chip":"gpiochip2","line":46}},"settings":{"valve_type":"normally_closed"}}]}"#).unwrap();
+        let hw=Hardware::from_config(config).await.unwrap();
+        assert!(!hw.solenoids.contains_key("qd"));
+        assert!(hw.quick_disconnects.contains_key("qd"));
+        let qd=hw.quick_disconnect("sv5").unwrap();
+        assert!(!qd.is_open().await.unwrap());
+        hw.solenoid("sv5").unwrap().set_open(true).await.unwrap();
+        assert!(qd.is_open().await.unwrap());
+        hw.shutdown().await;
+        assert!(!qd.is_open().await.unwrap());
     }
 
-    #[test]
-    fn runtime_rejects_qd_polarity_and_wrong_role_before_gpio_access() {
+    #[tokio::test]
+    async fn runtime_rejects_qd_polarity_and_wrong_role_before_gpio_access() {
         for (role,pull) in [("sv5","normally_open"),("sv1","normally_closed")] {
             let value=serde_json::json!({"version":1,"profile":"hybrid","configured_devices_mask":256,
                 "devices":[{"id":"qd","type":"quick_disconnect","role":role,"connections":{},"settings":{"valve_type":pull}}]});
             let config=HardwareConfig::parse(&value.to_string()).unwrap();
-            let error=smol::block_on(Hardware::from_config(config)).err().expect("invalid QD config accepted");
+            let error=Hardware::from_config(config).await.err().expect("invalid QD config accepted");
             assert!(error.to_string().contains("quick disconnect"),"{error}");
         }
     }
@@ -359,25 +357,23 @@ mod configuration_tests {
         assert!(serde_json::from_str::<PwmConnection>(r#"{"backend":"unknown","device":"23040000.pwm","channel":1}"#).is_err());
     }
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    #[test]
-    fn selectable_ads7128_initializes_without_claiming_telemetry_roles() {
-        smol::block_on(async {
-            let config = HardwareConfig::parse(r#"{"version":1,"profile":"liquid","configured_devices_mask":0,"devices":[{"id":"extra_adc","type":"ads7128","role":null,"connections":{},"settings":{},"bus":"/dev/i2c-0","address":16}]}"#).unwrap();
-            let hw = Hardware::from_config(config).await.unwrap();
-            assert_eq!(hw.ads7128s.len(), 1);
-            assert_eq!(hw.ads7128s["extra_adc"].address(), 0x10);
-            assert!(hw.adcs.is_empty());
-            assert!(!hw.has_role("adc1"));
-            assert!(!hw.has_role("adc2"));
-            assert_eq!(hw.configured_devices_mask, 0);
-        });
+    #[tokio::test]
+    async fn selectable_ads7128_initializes_without_claiming_telemetry_roles() {
+        let config = HardwareConfig::parse(r#"{"version":1,"profile":"liquid","configured_devices_mask":0,"devices":[{"id":"extra_adc","type":"ads7128","role":null,"connections":{},"settings":{},"bus":"/dev/i2c-0","address":16}]}"#).unwrap();
+        let hw = Hardware::from_config(config).await.unwrap();
+        assert_eq!(hw.ads7128s.len(), 1);
+        assert_eq!(hw.ads7128s["extra_adc"].address(), 0x10);
+        assert!(hw.adcs.is_empty());
+        assert!(!hw.has_role("adc1"));
+        assert!(!hw.has_role("adc2"));
+        assert_eq!(hw.configured_devices_mask, 0);
     }
 
-    #[test]
-    fn ads7128_requires_bus_and_address() {
+    #[tokio::test]
+    async fn ads7128_requires_bus_and_address() {
         for fields in [r#", "address":16"#, r#", "bus":"/dev/i2c-0""#] {
             let json = format!(r#"{{"version":1,"profile":"liquid","configured_devices_mask":0,"devices":[{{"id":"extra_adc","type":"ads7128","role":null,"connections":{{}},"settings":{{}}{fields}}}]}}"#);
-            let error = smol::block_on(Hardware::from_config(HardwareConfig::parse(&json).unwrap()))
+            let error = Hardware::from_config(HardwareConfig::parse(&json).unwrap()).await
                 .err().expect("incomplete ADC config must fail");
             assert!(error.to_string().contains("missing ADC"), "{error}");
         }
@@ -389,76 +385,70 @@ mod configuration_tests {
         assert_eq!(config.configured_devices_mask, 1);
     }
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    #[test]
-    fn extra_actuators_initialize_and_participate_in_shutdown() {
-        smol::block_on(async {
-            let config=HardwareConfig::parse(r#"{"version":1,"profile":"liquid","configured_devices_mask":0,"devices":[{"id":"spare_igniter","type":"igniter","role":null,"connections":{"continuity":{"chip":"gpiochip1","line":1},"signal":{"chip":"gpiochip1","line":2}},"settings":{}},{"id":"spare_valve","type":"solenoid_valve","role":null,"connections":{"control":{"chip":"gpiochip1","line":3},"sense":{"chip":"gpiochip1","line":4}},"settings":{"valve_type":"normally_open"}}]}"#).unwrap();
-            let hw = Hardware::from_config(config).await.unwrap();
-            assert!(!hw.has_role("ig1"));
-            hw.igniters["spare_igniter"]
-                .set_actuated(true)
-                .await
-                .unwrap();
-            hw.solenoids["spare_valve"].set_open(true).await.unwrap();
-            hw.shutdown().await;
-            assert!(!hw.igniters["spare_igniter"].is_igniting().await);
-            assert!(!hw.solenoids["spare_valve"].is_open().await.unwrap());
-        });
+    #[tokio::test]
+    async fn extra_actuators_initialize_and_participate_in_shutdown() {
+        let config=HardwareConfig::parse(r#"{"version":1,"profile":"liquid","configured_devices_mask":0,"devices":[{"id":"spare_igniter","type":"igniter","role":null,"connections":{"continuity":{"chip":"gpiochip1","line":1},"signal":{"chip":"gpiochip1","line":2}},"settings":{}},{"id":"spare_valve","type":"solenoid_valve","role":null,"connections":{"control":{"chip":"gpiochip1","line":3},"sense":{"chip":"gpiochip1","line":4}},"settings":{"valve_type":"normally_open"}}]}"#).unwrap();
+        let hw = Hardware::from_config(config).await.unwrap();
+        assert!(!hw.has_role("ig1"));
+        hw.igniters["spare_igniter"]
+            .set_actuated(true)
+            .await
+            .unwrap();
+        hw.solenoids["spare_valve"].set_open(true).await.unwrap();
+        hw.shutdown().await;
+        assert!(!hw.igniters["spare_igniter"].is_igniting().await);
+        assert!(!hw.solenoids["spare_valve"].is_open().await.unwrap());
     }
     #[cfg(all(
         not(any(target_os = "linux", target_os = "android")),
         any(feature = "liquid", feature = "hybrid")
     ))]
-    #[test]
-    fn selected_default_profile_initializes_configured_roles() {
-        smol::block_on(async {
-            let hw = Hardware::new().await.unwrap();
-            #[cfg(feature = "hybrid")]
-            {
-                match hw.routing_mode {
-                    RoutingMode::Legacy => {
-                        assert!(hw.missing_roles(&DEVICE_ROLES).is_empty());
-                        assert_eq!(hw.configured_devices_mask, 2047);
-                        assert_eq!(hw.solenoids.len(), 4);
-                    }
-                    RoutingMode::Hybrid => {
-                        assert_eq!(hw.configured_devices_mask, 1311);
-                        assert_eq!(hw.solenoids.len(), 1);
-                        assert!(!hw.has_role("mav"));
-                    }
-                    RoutingMode::HybridTest => {
-                        assert_eq!(hw.configured_devices_mask, 1855);
-                        assert_eq!(hw.solenoids.len(), 2);
-                        assert!(hw.has_role("mav"));
-                    }
+    #[tokio::test]
+    async fn selected_default_profile_initializes_configured_roles() {
+        let hw = Hardware::new().await.unwrap();
+        #[cfg(feature = "hybrid")]
+        {
+            match hw.routing_mode {
+                RoutingMode::Legacy => {
+                    assert!(hw.missing_roles(&DEVICE_ROLES).is_empty());
+                    assert_eq!(hw.configured_devices_mask, 2047);
+                    assert_eq!(hw.solenoids.len(), 4);
                 }
-                assert_eq!(hw.adcs.len(), 2);
-                assert_eq!(hw.quick_disconnects.len(), 1);
-                assert!(hw.quick_disconnect("sv5").is_some());
+                RoutingMode::Hybrid => {
+                    assert_eq!(hw.configured_devices_mask, 1311);
+                    assert_eq!(hw.solenoids.len(), 1);
+                    assert!(!hw.has_role("mav"));
+                }
+                RoutingMode::HybridTest => {
+                    assert_eq!(hw.configured_devices_mask, 1855);
+                    assert_eq!(hw.solenoids.len(), 2);
+                    assert!(hw.has_role("mav"));
+                }
             }
-            // Liquid binds only igniters and SV1-SV5; SV6, the QDs, the ball
-            // valve and the E-REG initialize without application roles.
-            #[cfg(feature = "liquid")]
-            {
-                assert_eq!(
-                    hw.missing_roles(&DEVICE_ROLES),
-                    vec!["adc1", "adc2", "mav", "ball_valve"]
-                );
-                assert_eq!(hw.configured_devices_mask, 499);
-                assert_eq!(hw.adcs.len(), 0);
-                assert_eq!(hw.solenoids.len(), 8);
-                assert_eq!(hw.ball_valves.len(), 1);
-                assert_eq!(hw.eregs.len(), HardwareConfig::parse(HARDWARE_CONFIG_JSON).unwrap().devices.iter().filter(|d| d.kind == "ereg").count());
-            }
-            hw.shutdown().await;
-        });
+            assert_eq!(hw.adcs.len(), 2);
+            assert_eq!(hw.quick_disconnects.len(), 1);
+            assert!(hw.quick_disconnect("sv5").is_some());
+        }
+        // Liquid binds only igniters and SV1-SV5; SV6, the QDs, the ball
+        // valve and the E-REG initialize without application roles.
+        #[cfg(feature = "liquid")]
+        {
+            assert_eq!(
+                hw.missing_roles(&DEVICE_ROLES),
+                vec!["adc1", "adc2", "mav", "ball_valve"]
+            );
+            assert_eq!(hw.configured_devices_mask, 499);
+            assert_eq!(hw.adcs.len(), 0);
+            assert_eq!(hw.solenoids.len(), 8);
+            assert_eq!(hw.ball_valves.len(), 1);
+            assert_eq!(hw.eregs.len(), HardwareConfig::parse(HARDWARE_CONFIG_JSON).unwrap().devices.iter().filter(|d| d.kind == "ereg").count());
+        }
+        hw.shutdown().await;
     }
-    #[test]
-    fn enabled_initialization_failure_is_returned() {
-        smol::block_on(async {
-            let config=HardwareConfig::parse(r#"{"version":1,"profile":"liquid","configured_devices_mask":1,"devices":[{"id":"broken_igniter","type":"igniter","role":"ig1","connections":{},"settings":{}}]}"#).unwrap();
-            assert!(Hardware::from_config(config).await.is_err());
-        });
+    #[tokio::test]
+    async fn enabled_initialization_failure_is_returned() {
+        let config=HardwareConfig::parse(r#"{"version":1,"profile":"liquid","configured_devices_mask":1,"devices":[{"id":"broken_igniter","type":"igniter","role":"ig1","connections":{},"settings":{}}]}"#).unwrap();
+        assert!(Hardware::from_config(config).await.is_err());
     }
 
     #[test]

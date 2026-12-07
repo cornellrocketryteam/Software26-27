@@ -5,10 +5,10 @@ use crate::operating_runtime::{OutputDiagnostic, RoutingMode, Sample, route_sens
 use fill_station::telemetry_clock::{
     FrameMetadata, PublisherClock, kernel_time_quality, sample_age,
 };
-use smol::Timer;
-use smol::fs::{self, OpenOptions};
-use smol::io::AsyncWriteExt;
-use smol::lock::Mutex;
+use tokio::fs::{self, OpenOptions};
+use tokio::io::AsyncWriteExt;
+use tokio::sync::Mutex;
+use tokio::time::sleep;
 use std::sync::{Arc, atomic::Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tracing::{error, info};
@@ -216,7 +216,7 @@ fn render_row(
     values.join(",") + "\n"
 }
 
-async fn open_log_file(log_dir: &str, timestamp: u64) -> std::io::Result<smol::fs::File> {
+async fn open_log_file(log_dir: &str, timestamp: u64) -> std::io::Result<fs::File> {
     let mut index = 0u64;
     loop {
         let suffix = if index == 0 {
@@ -266,7 +266,7 @@ pub async fn start_logging(
         return;
     }
     let mut budget = Budget::new();
-    let probe = smol::unblock(move || csv_storage::probe(std::path::Path::new(log_dir))).await;
+    let probe = crate::blocking_io(move || csv_storage::probe(std::path::Path::new(log_dir))).await;
     if let Err(e) = probe.and_then(|(bytes, inodes)| budget.refresh(bytes, inodes)) {
         error!("CSV storage check failed; logging disabled: {}", e);
         return;
@@ -340,7 +340,7 @@ pub async fn start_logging(
         // Probe off the executor every 100 rows. Debit each write between probes
         // so our own writes cannot consume the reserved bytes in that interval.
         if frame.sequence % 100 == 0 {
-            let probe = smol::unblock(move || csv_storage::probe(std::path::Path::new(log_dir))).await;
+            let probe = crate::blocking_io(move || csv_storage::probe(std::path::Path::new(log_dir))).await;
             if let Err(e) = probe.and_then(|(bytes, inodes)| budget.refresh(bytes, inodes)) {
                 if let Err(sync) = file.sync_all().await { error!("CSV final sync failed: {}", sync); }
                 error!("CSV storage check failed; logging stopped: {}", e);
@@ -364,7 +364,7 @@ pub async fn start_logging(
         }
         let remaining = interval.saturating_sub(start.elapsed());
         if !remaining.is_zero() {
-            Timer::after(remaining).await;
+            sleep(remaining).await;
         }
     }
 }
@@ -387,41 +387,39 @@ mod tests {
 mod profile_csv_tests {
     use super::*;
     use fill_station::telemetry_clock::TimeQuality;
-    #[test]
-    fn files_do_not_overwrite_on_epoch_collision_and_have_parseable_rows() {
-        smol::block_on(async {
-            let (metadata, _) = PublisherClock::new()
-                .unwrap()
-                .capture(TimeQuality::Unknown)
-                .unwrap();
-            let path = std::env::temp_dir().join(format!(
-                "crt-csv-{:016x}{:016x}",
-                metadata.session_hi, metadata.session_lo
-            ));
-            struct Cleanup(std::path::PathBuf);
-            impl Drop for Cleanup {
-                fn drop(&mut self) {
-                    let _ = std::fs::remove_dir_all(&self.0);
-                }
+    #[tokio::test]
+    async fn files_do_not_overwrite_on_epoch_collision_and_have_parseable_rows() {
+        let (metadata, _) = PublisherClock::new()
+            .unwrap()
+            .capture(TimeQuality::Unknown)
+            .unwrap();
+        let path = std::env::temp_dir().join(format!(
+            "crt-csv-{:016x}{:016x}",
+            metadata.session_hi, metadata.session_lo
+        ));
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
             }
-            std::fs::create_dir(&path).unwrap();
-            let _cleanup = Cleanup(path.clone());
-            let mut first = open_log_file(path.to_str().unwrap(), 0).await.unwrap();
-            let (adc, umb, hw, frame) = fixture(RoutingMode::HybridTest);
-            let contents = csv_header() + &render_row(1, &adc, &umb, &hw, frame, Instant::now());
-            first.write_all(contents.as_bytes()).await.unwrap();
-            first.sync_all().await.unwrap();
-            drop(first);
-            let second = open_log_file(path.to_str().unwrap(), 0).await.unwrap();
-            drop(second);
-            assert_eq!(
-                std::fs::read_to_string(path.join("fill_station_log_0.csv")).unwrap(),
-                contents
-            );
-            assert!(path.join("fill_station_log_0_1.csv").is_file());
-            let rows: Vec<_> = contents.lines().collect();
-            assert_eq!(rows[0].split(',').count(), rows[1].split(',').count());
-        });
+        }
+        std::fs::create_dir(&path).unwrap();
+        let _cleanup = Cleanup(path.clone());
+        let mut first = open_log_file(path.to_str().unwrap(), 0).await.unwrap();
+        let (adc, umb, hw, frame) = fixture(RoutingMode::HybridTest);
+        let contents = csv_header() + &render_row(1, &adc, &umb, &hw, frame, Instant::now());
+        first.write_all(contents.as_bytes()).await.unwrap();
+        first.sync_all().await.unwrap();
+        drop(first);
+        let second = open_log_file(path.to_str().unwrap(), 0).await.unwrap();
+        drop(second);
+        assert_eq!(
+            std::fs::read_to_string(path.join("fill_station_log_0.csv")).unwrap(),
+            contents
+        );
+        assert!(path.join("fill_station_log_0_1.csv").is_file());
+        let rows: Vec<_> = contents.lines().collect();
+        assert_eq!(rows[0].split(',').count(), rows[1].split(',').count());
     }
     #[test]
     fn zero_is_valid_and_disconnected_remote_values_are_absent() {
