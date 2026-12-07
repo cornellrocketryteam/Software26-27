@@ -102,6 +102,8 @@ const UMBILICAL_READ_TIMEOUT_MS: u64 = 200;
 /// FSW hangs where USB stays up but the flight loop has stalled.
 const TELEM_FRESHNESS_MS: u64 = 3_000;
 
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+
 // ============================================================================
 // SHARED ADC STATE
 // ============================================================================
@@ -227,12 +229,6 @@ async fn main() -> Result<()> {
         };
         let client_ip = peer.ip().to_string();
 
-        // Perform WebSocket handshake - don't crash server on error
-        let Ok(stream) = tokio_tungstenite::accept_async(stream).await else {
-            error!("WebSocket handshake failed");
-            continue;
-        };
-
         // Spawn handler for this connection
         let span = span!(Level::INFO, "websocket", client_ip);
         let hw = hardware.clone();
@@ -242,8 +238,15 @@ async fn main() -> Result<()> {
         let active_clients = active_client_count.clone();
         let actuators = actuator_state.clone();
         tokio::spawn(
-            handle_socket(stream, hw, adc, umb, umb_tx, active_clients, actuators)
-                .instrument(span),
+            async move {
+                let handshake = tokio_tungstenite::accept_async(stream);
+                let Ok(Ok(stream)) = tokio::time::timeout(HANDSHAKE_TIMEOUT, handshake).await else {
+                    error!("WebSocket handshake failed");
+                    return;
+                };
+                handle_socket(stream, hw, adc, umb, umb_tx, active_clients, actuators).await;
+            }
+            .instrument(span),
         );
     }
 }
