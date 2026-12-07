@@ -23,7 +23,7 @@
           ];
       });
 
-      # TODO: remove once NixOS/nixpkgs#582577 reaches nixpkgs-unstable
+      # TODO: remove once NixOS/nixpkgs#582577 reaches nixos-unstable
       tzdata = prev.tzdata.overrideAttrs (
         final.lib.optionalAttrs final.stdenv.hostPlatform.isMusl { doCheck = false; }
       );
