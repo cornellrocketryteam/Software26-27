@@ -31,7 +31,7 @@ in
       config = "aarch64-unknown-linux-musl";
       gcc.cpu = "cortex-a53";
     };
-    config.allowUnfreePredicate = package: lib.getName package == "ti-pru-cgt";
+    config.allowUnfree = true;
     overlays = [
       inputs.self.overlays.default
       inputs.mixos.overlays.default
