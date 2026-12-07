@@ -63,6 +63,9 @@ class KernelPolicyTests(unittest.TestCase):
         self.assert_values(dict.fromkeys(
             ('GREYBUS', 'WWAN', 'USB_SERIAL_WWAN', 'USB_SERIAL_OPTION'), 'm'))
 
+    def test_crash_log_backend_builtin(self):
+        self.assert_values({'PSTORE': 'y', 'PSTORE_RAM': 'y', 'PSTORE_CONSOLE': 'y'})
+
 
 if __name__ == '__main__':
     unittest.main()
