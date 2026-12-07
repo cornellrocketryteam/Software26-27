@@ -39,6 +39,8 @@ in
   };
 
   boot.kernelPackages = pkgs.linuxPackagesFor pkgs.crt.fill-station-linux;
+  # MixOS arms /dev/watchdog after loading these and before device modules.
+  boot.kernelModules = [ "rti_wdt" ];
 
   state = {
     enable = true;
