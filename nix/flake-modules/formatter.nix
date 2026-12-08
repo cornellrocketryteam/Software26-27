@@ -28,5 +28,6 @@
     programs.prettier.enable = true;
     programs.ruff-format.enable = true;
     programs.shfmt.enable = true;
+    programs.actionlint.enable = true;
   };
 }
