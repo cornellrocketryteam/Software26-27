@@ -44,6 +44,8 @@ buildNpmPackage {
     runHook postInstall
   '';
 
+  allowedReferences = [ ];
+
   meta = {
     description = "Bundled Cornell Rocketry ground-station operator UI";
     platforms = lib.platforms.unix;
