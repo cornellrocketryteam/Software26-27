@@ -1,4 +1,4 @@
-"""Inspect/pin existing locked GitHub source trees without fetching a flake."""
+"""Inspect/pin existing locked flake source trees without fetching a flake."""
 import base64
 import hashlib
 import json
@@ -77,12 +77,12 @@ def execute(lock_file,state,*,pin=False,dry_run=False,expected_lock_sha256=None)
         if name==root:continue
         if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,64}',name) or not isinstance(node,dict):raise PlatformError('Invalid locked input record')
         locked=node.get('locked')
-        if not isinstance(locked,dict) or locked.get('type')!='github' or locked.get('name','source')!='source':
+        # Every fetcher (github, git, tarball, ...) stores a locked input at the
+        # fixed path for its narHash named "source", so the type does not matter.
+        if not isinstance(locked,dict) or locked.get('name','source')!='source' or 'narHash' not in locked:
             unsupported.append(name);continue
-        if not isinstance(locked.get('rev'),str) or not re.fullmatch(r'[0-9a-fA-F]{40}',locked['rev']):
-            unsupported.append(name);continue
-        value=locked.get('narHash')
-        if not isinstance(value,str) or not value.startswith('sha256-'):raise PlatformError('Expected SHA256 narHash for locked GitHub source')
+        value=locked['narHash']
+        if not isinstance(value,str) or not value.startswith('sha256-'):raise PlatformError('Expected SHA256 narHash for locked source')
         try:
             if len(base64.b64decode(value[7:],validate=True))!=32:raise ValueError()
         except ValueError:raise PlatformError('Invalid locked source narHash') from None
@@ -105,7 +105,7 @@ def execute(lock_file,state,*,pin=False,dry_run=False,expected_lock_sha256=None)
             'missingPaths':missing,'unverifiedPaths':unverified,'unsupportedInputs':unsupported,
             'assessment':assessment,'retained':False,'pin':None,'dryRun':dry_run,
             'offlineEvaluationValidated':False,'offlineBuildValidated':False,
-            'scope':'existing locked GitHub source trees only; no fetch, archive or target compilation'}
+            'scope':'existing locked source trees only; no fetch, archive or target compilation'}
     if read_lock(lock_file)!=raw:raise PlatformError('flake.lock changed during inspection; retry the exact source revision')
     if pin and not dry_run and assessment=='locked_sources_present':
         literals=' '.join(json.dumps(value) for value in paths)

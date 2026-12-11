@@ -1,120 +1,152 @@
 # Explicit/manual real-service acceptance. No physical host activation or NICs.
 # Host pkgs may be aarch64-darwin/linux; guest and service images stay x86_64.
-{ pkgs, imagePinsFile ? ./telemetry_nix_pins.json, expectedEmqxVersion ? "e5.8.8" }:
+{
+  pkgs,
+  imagePinsFile ? ./telemetry_nix_pins.json,
+  expectedEmqxVersion ? "e5.8.8",
+}:
 pkgs.testers.runNixOSTest {
-  name = if expectedEmqxVersion == "e5.8.8" then "ground-telemetry-offline-recovery"
-    else "ground-telemetry-deployment-offline-recovery";
-  requiredFeatures = { kvm = false; nixos-test = false; apple-virt = false; };
-  node.pkgs = pkgs.lib.mkForce (import pkgs.path { system = "x86_64-linux"; });
-  qemu = { package = pkgs.qemu; forceAccel = false; };
-  nodes.station = { config, lib, pkgs, ... }:
-  let
-    helper = pkgs.callPackage ../../nix/packages/crt/ground-telemetry/package.nix { };
-    # Same test-only normalization as the UI VM for a Mac-shared Nix store.
-    terminfo = pkgs.runCommand "telemetry-vm-terminfo" { } ''
-      root=${pkgs.ncurses}/share/terminfo
-      for entry in l/linux v/vt100 v/vt102 v/vt220; do
-        directory="''${entry%/*}"
-        name="''${entry#*/}"
-        source=
-        for candidate in "$root/$entry" "$root/$directory"~nix~case~hack~*/"$name"; do
-          if test -f "$candidate"; then source="$candidate"; break; fi
-        done
-        test -n "$source"
-        mkdir -p "$out/$directory"
-        cp "$source" "$out/$entry"
-      done
-    '';
-    fixture = pkgs.writeText "ground-telemetry-vm-fixture.py" ''
-      import importlib.util
-      import json
-      import os
-      from pathlib import Path
-      import secrets
-      import shutil
-      import sys
-      sys.dont_write_bytecode = True
-      source = "${helper}/libexec/ground-telemetry.py"
-      spec = importlib.util.spec_from_file_location("runtime", source)
-      runtime = importlib.util.module_from_spec(spec)
-      spec.loader.exec_module(runtime)
-      state = Path("/var/lib/ground-telemetry-vm")
-      private = state / "secrets.json"
-      if not private.exists():
-          runtime.initialize_secrets(private)
-      output = Path("/run/ground-telemetry-vm")
-      shutil.copyfile(private, output / "secrets.json")
-      (output / "secrets.json").chmod(0o600)
-      shutil.copyfile(source, output / "runtime.py")
-      link = output / "assets"
-      if link.is_symlink():
-          link.unlink()
-      link.symlink_to("${helper}/share/ground-telemetry", target_is_directory=True)
-    '';
-    check = pkgs.writeShellScriptBin "ground-telemetry-vm-check" ''
-      exec ${pkgs.python3}/bin/python3 ${./telemetry_vm_check.py} \
-        --stack-source ${./telemetry_stack_integration.py} \
-        --docker ${config.virtualisation.docker.package}/bin/docker \
-        --emqx-version ${pkgs.lib.escapeShellArg expectedEmqxVersion} "$@"
-    '';
-  in {
-    imports = [ ../../nix/nixos-configurations/ground-station ];
-    networking.hostName = lib.mkForce "station";
-    users.users.root.hashedPasswordFile = lib.mkForce null;
-    boot.initrd.systemd.contents = lib.genAttrs
-      [ "/etc/terminfo/l/linux" "/etc/terminfo/v/vt100" "/etc/terminfo/v/vt102" "/etc/terminfo/v/vt220" ]
-      (target: { source = lib.mkForce "${terminfo}/${lib.removePrefix "/etc/terminfo/" target}"; });
-    groundStation = {
-      virtualMachine = true;
-      operatorUi.enable = true;
-      telemetry = {
-        enable = true;
-        secretsFile = "/var/lib/ground-telemetry-vm/secrets.json";
-        imagePins = builtins.fromJSON (builtins.readFile imagePinsFile);
-      };
-    };
-    virtualisation = {
-      # The runner also needs memory/workspace beyond this guest allocation.
-      # This is a fixture budget, not the physical station's hardware profile.
-      memorySize = 3072;
-      cores = 2;
-      diskSize = 16384;
-      vlans = [ ];
-      qemu.networkingOptions = lib.mkForce [ "-nic none" ];
-      # These services use host networking; no unused Docker bridge is needed.
-      docker.daemon.settings = { bridge = "none"; iptables = false; ip6tables = false; };
-    };
-    environment.systemPackages = [ pkgs.curl pkgs.python3 check ];
-    systemd.tmpfiles.rules = [ "d /var/lib/ground-telemetry-vm 0700 root root - -" ];
-    systemd.services.ground-telemetry-vm-fixture = {
-      wantedBy = [ "multi-user.target" ];
-      before = [ "ground-telemetry-prepare.service" ];
-      unitConfig.ConditionPathExists = "/var/lib/ground-telemetry-vm/allow-credentials";
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        UMask = "0077";
-        RuntimeDirectory = "ground-telemetry-vm";
-        RuntimeDirectoryMode = "0700";
-        ExecStart = "${pkgs.python3}/bin/python3 ${fixture}";
-      };
-    };
-    systemd.services.ground-telemetry-prepare = {
-      requires = [ "ground-telemetry-vm-fixture.service" ];
-      after = [ "ground-telemetry-vm-fixture.service" ];
-    };
-    # Hold the probe timer out of the recovery window. Its Requires edges can
-    # otherwise start Grafana/migration/DB and mask a missing recovery edge.
-    systemd.timers.ground-telemetry-grafana-ready.wantedBy = lib.mkForce [ ];
-    systemd.services.ground-telemetry-database.serviceConfig.ExecStartPre = [
-      (pkgs.writeShellScript "fail-first-telemetry-migration" ''
-        if ! test -e /var/lib/ground-telemetry-vm/migration-failed-once; then
-          ${pkgs.coreutils}/bin/touch /var/lib/ground-telemetry-vm/migration-failed-once
-          exit 1
-        fi
-      '')
-    ];
+  name =
+    if expectedEmqxVersion == "e5.8.8" then
+      "ground-telemetry-offline-recovery"
+    else
+      "ground-telemetry-deployment-offline-recovery";
+  requiredFeatures = {
+    kvm = false;
+    nixos-test = false;
+    apple-virt = false;
   };
+  node.pkgs = pkgs.lib.mkForce (import pkgs.path { system = "x86_64-linux"; });
+  qemu = {
+    package = pkgs.qemu;
+    forceAccel = false;
+  };
+  nodes.station =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      helper = pkgs.callPackage ../../nix/packages/crt/ground-telemetry/package.nix { };
+      # Same test-only normalization as the UI VM for a Mac-shared Nix store.
+      terminfo = pkgs.runCommand "telemetry-vm-terminfo" { } ''
+        root=${pkgs.ncurses}/share/terminfo
+        for entry in l/linux v/vt100 v/vt102 v/vt220; do
+          directory="''${entry%/*}"
+          name="''${entry#*/}"
+          source=
+          for candidate in "$root/$entry" "$root/$directory"~nix~case~hack~*/"$name"; do
+            if test -f "$candidate"; then source="$candidate"; break; fi
+          done
+          test -n "$source"
+          mkdir -p "$out/$directory"
+          cp "$source" "$out/$entry"
+        done
+      '';
+      fixture = pkgs.writeText "ground-telemetry-vm-fixture.py" ''
+        import importlib.util
+        import json
+        import os
+        from pathlib import Path
+        import secrets
+        import shutil
+        import sys
+        sys.dont_write_bytecode = True
+        source = "${helper}/libexec/ground-telemetry.py"
+        spec = importlib.util.spec_from_file_location("runtime", source)
+        runtime = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runtime)
+        state = Path("/var/lib/ground-telemetry-vm")
+        private = state / "secrets.json"
+        if not private.exists():
+            runtime.initialize_secrets(private)
+        output = Path("/run/ground-telemetry-vm")
+        shutil.copyfile(private, output / "secrets.json")
+        (output / "secrets.json").chmod(0o600)
+        shutil.copyfile(source, output / "runtime.py")
+        link = output / "assets"
+        if link.is_symlink():
+            link.unlink()
+        link.symlink_to("${helper}/share/ground-telemetry", target_is_directory=True)
+      '';
+      check = pkgs.writeShellScriptBin "ground-telemetry-vm-check" ''
+        exec ${pkgs.python3}/bin/python3 ${./telemetry_vm_check.py} \
+          --stack-source ${./telemetry_stack_integration.py} \
+          --docker ${config.virtualisation.docker.package}/bin/docker \
+          --emqx-version ${pkgs.lib.escapeShellArg expectedEmqxVersion} "$@"
+      '';
+    in
+    {
+      imports = [ ../../nix/nixos-configurations/ground-station ];
+      networking.hostName = lib.mkForce "station";
+      users.users.root.hashedPasswordFile = lib.mkForce null;
+      boot.initrd.systemd.contents =
+        lib.genAttrs
+          [ "/etc/terminfo/l/linux" "/etc/terminfo/v/vt100" "/etc/terminfo/v/vt102" "/etc/terminfo/v/vt220" ]
+          (target: {
+            source = lib.mkForce "${terminfo}/${lib.removePrefix "/etc/terminfo/" target}";
+          });
+      groundStation = {
+        virtualMachine = true;
+        operatorUi.enable = true;
+        telemetry = {
+          enable = true;
+          secretsFile = "/var/lib/ground-telemetry-vm/secrets.json";
+          imagePins = builtins.fromJSON (builtins.readFile imagePinsFile);
+        };
+      };
+      virtualisation = {
+        # The runner also needs memory/workspace beyond this guest allocation.
+        # This is a fixture budget, not the physical station's hardware profile.
+        memorySize = 3072;
+        cores = 2;
+        diskSize = 16384;
+        vlans = [ ];
+        qemu.networkingOptions = lib.mkForce [ "-nic none" ];
+        # These services use host networking; no unused Docker bridge is needed.
+        docker.daemon.settings = {
+          bridge = "none";
+          iptables = false;
+          ip6tables = false;
+        };
+      };
+      environment.systemPackages = [
+        pkgs.curl
+        pkgs.python3
+        check
+      ];
+      systemd.tmpfiles.rules = [ "d /var/lib/ground-telemetry-vm 0700 root root - -" ];
+      systemd.services.ground-telemetry-vm-fixture = {
+        wantedBy = [ "multi-user.target" ];
+        before = [ "ground-telemetry-prepare.service" ];
+        unitConfig.ConditionPathExists = "/var/lib/ground-telemetry-vm/allow-credentials";
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          UMask = "0077";
+          RuntimeDirectory = "ground-telemetry-vm";
+          RuntimeDirectoryMode = "0700";
+          ExecStart = "${pkgs.python3}/bin/python3 ${fixture}";
+        };
+      };
+      systemd.services.ground-telemetry-prepare = {
+        requires = [ "ground-telemetry-vm-fixture.service" ];
+        after = [ "ground-telemetry-vm-fixture.service" ];
+      };
+      # Hold the probe timer out of the recovery window. Its Requires edges can
+      # otherwise start Grafana/migration/DB and mask a missing recovery edge.
+      systemd.timers.ground-telemetry-grafana-ready.wantedBy = lib.mkForce [ ];
+      systemd.services.ground-telemetry-database.serviceConfig.ExecStartPre = [
+        (pkgs.writeShellScript "fail-first-telemetry-migration" ''
+          if ! test -e /var/lib/ground-telemetry-vm/migration-failed-once; then
+            ${pkgs.coreutils}/bin/touch /var/lib/ground-telemetry-vm/migration-failed-once
+            exit 1
+          fi
+        '')
+      ];
+    };
   testScript = ''
     import time
 

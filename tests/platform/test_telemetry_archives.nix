@@ -16,4 +16,5 @@ let
       }
     ];
   };
-in evaluated.config.system.build.groundTelemetryImages
+in
+evaluated.config.system.build.groundTelemetryImages

@@ -31,7 +31,7 @@ in
       config = "aarch64-unknown-linux-musl";
       gcc.cpu = "cortex-a53";
     };
-    config.allowUnfreePredicate = package: lib.getName package == "ti-pru-cgt";
+    config.allowUnfree = true;
     overlays = [
       inputs.self.overlays.default
       inputs.mixos.overlays.default
@@ -39,6 +39,10 @@ in
   };
 
   boot.kernelPackages = pkgs.linuxPackagesFor pkgs.crt.fill-station-linux;
+  # MixOS arms /dev/watchdog after loading these and before device modules.
+  boot.kernelModules = [ "rti_wdt" ];
+  # rti_wdt cannot change its timeout and always uses 60 s.
+  boot.watchdog.timeout = 60;
 
   state = {
     enable = true;

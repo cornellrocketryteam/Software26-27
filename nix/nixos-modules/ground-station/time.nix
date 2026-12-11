@@ -1,20 +1,23 @@
 { config, lib, ... }:
 let
   cfg = config.groundStation.timeServer;
-in {
+in
+{
   options.groundStation.timeServer = {
     enable = lib.mkEnableOption "offline-capable LAN time reference";
     upstreamServers = lib.mkOption {
       type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9.:_-]+");
-      default = [];
+      default = [ ];
       description = "Optional upstream NTP hosts; empty keeps the station independent of WAN time.";
     };
   };
   config = lib.mkIf cfg.enable {
-    assertions = [{
-      assertion = config.groundStation.network.lanInterfaces != [];
-      message = "LAN time service requires inspected LAN interfaces.";
-    }];
+    assertions = [
+      {
+        assertion = config.groundStation.network.lanInterfaces != [ ];
+        message = "LAN time service requires inspected LAN interfaces.";
+      }
+    ];
     services.timesyncd.enable = false;
     services.chrony = {
       enable = true;

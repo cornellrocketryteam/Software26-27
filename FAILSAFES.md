@@ -132,31 +132,37 @@
 |---|---|---|---|---|
 | Process respawn | Immediate | `fill-station` process exits or crashes | busybox init restarts it (`action = "respawn"`). Actuator state on restart follows the default-safe init above | `nix/mixos-modules/fill-station-base/default.nix` |
 | Kernel panic reboot | Immediate | Kernel panic | Board reboots (`panic=-1` in bootargs) | `nix/mixos-modules/fill-station-base/fit/build-fit-image.nix` |
-| ~~Hardware watchdog (RTI)~~ | — | — | **NOT ENABLED — deferred decision, see below** | — |
+| Hardware watchdog (RTI) | 60 s | Boot hangs, or MixOS's `watchdog` service stops feeding it | Board reset via the ESM (configured by the R5 SPL; not yet tested on the board) | `nix/mixos-modules/fill-station-base/default.nix` |
 
-> **Deferred: hardware watchdog (decided 2026-10-02).**
-> The image used to run a `watchdog` service (`/bin/watchdog -F /dev/watchdog`),
-> but it **never actually worked**: the AM64x RTI watchdog driver
-> (`CONFIG_K3_RTI_WATCHDOG`) was a kernel module that nothing loaded, so
-> `/dev/watchdog` didn't exist and the service just respawned in a loop.
-> When modules were removed from the kernel (to fit the OSPI flash), the driver
-> became built-in, which would have made the watchdog live for the first time.
-> We chose to **remove the service** rather than enable a board reset that could
-> fire mid-fill without being evaluated first.
+> **Hardware watchdog: enabled, but the 2026-10-02 decision is still open.**
+> On 2026-10-02 the team chose to leave the watchdog off, so that a board reset
+> could not fire mid-fill before anyone had evaluated it. The move to MixOS
+> undid that without a decision. MixOS enables `boot.watchdog` by default and
+> runs a `watchdog` service (`/bin/watchdog -F /dev/watchdog`) that waits for
+> the device. `CONFIG_K3_RTI_WATCHDOG` is a module (`=m`), and the device tree
+> enables both RTI nodes, so device-module loading loads `rti_wdt` and the
+> service starts the timer.
 >
-> Current state: the driver is still built in (`kernel.config`) but idle. The RTI
-> timer only starts once something opens `/dev/watchdog`, so nothing resets the
-> board.
+> Current behavior:
+> - `rti_wdt` is in `boot.kernelModules`, so MixOS init arms the watchdog
+>   during boot. A hang during boot resets the board.
+> - The timeout is fixed at 60 s: `rti_wdt` cannot change it, so
+>   `boot.watchdog.timeout = 60`. MixOS gives state initialization 55 s.
+> - After boot, MixOS's `watchdog` service feeds it. That catches a fully hung
+>   system, or the service dying. It does **not** catch a hung `fill-station`
+>   process.
+> - Once started, the RTI **cannot be stopped** (the driver sets nowayout).
 >
-> **To revisit:**
+> **Still to decide:**
 > - Should a userspace hang reset the board during a fill?
 > - What do valves/igniters do across a reset?
 > - Should the app itself pet the watchdog (so a hung `fill-station` resets the
 >   board), rather than a separate daemon (which only catches a fully hung
 >   system)?
-> - The RTI is windowed and **cannot be stopped once started**.
 >
-> Re-enable by adding the `watchdog` init entry back in `default.nix`.
+> To turn it off again, set `boot.watchdog.enable = false;` in `default.nix`.
+> That removes both the boot-time arming and the service, and the RTI timer
+> only starts when something opens `/dev/watchdog`.
 
 ---
 

@@ -1,29 +1,49 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.groundStation.grafana;
   ui = config.groundStation.operatorUi;
   # Deliberately narrow URL grammar: public config never carries credentials,
   # control characters or protocol-relative URLs.
-  remoteUrl = scheme: value: builtins.match
-    "${scheme}://[^/@?#[:space:][:cntrl:]\\\\]+(/[^[:space:][:cntrl:]\\\\]*)?" value != null;
-  localPath = value: builtins.match "/[A-Za-z0-9_./{}~-]+" value != null
+  remoteUrl =
+    scheme: value:
+    builtins.match "${scheme}://[^/@?#[:space:][:cntrl:]\\\\]+(/[^[:space:][:cntrl:]\\\\]*)?" value
+    != null;
+  localPath =
+    value:
+    builtins.match "/[A-Za-z0-9_./{}~-]+" value != null
     && !(lib.hasInfix "//" value)
     && lib.all (part: part != "." && part != "..") (lib.splitString "/" value);
-  tileTemplate = value: lib.all (part: lib.hasInfix part value) [ "{z}" "{x}" "{y}" ];
-  safeTilesDirectory = value: lib.hasPrefix "/" value
+  tileTemplate =
+    value:
+    lib.all (part: lib.hasInfix part value) [
+      "{z}"
+      "{x}"
+      "{y}"
+    ];
+  safeTilesDirectory =
+    value:
+    lib.hasPrefix "/" value
     && builtins.match "/[A-Za-z0-9_./-]+" value != null
     && lib.all (part: part != "." && part != "..") (lib.splitString "/" value);
-  publicConfig = pkgs.writeText "station-config.json" (builtins.toJSON {
-    schemaVersion = 1;
-    inherit (ui) fillStationWebSocketUrl grafanaUrl;
-    fieldMode = config.groundStation.fieldMode;
-    map = {
-      inherit (ui) tileUrl;
-      tilesConfigured = ui.tilesDirectory != null
-        || (!config.groundStation.fieldMode && !(localPath ui.tileUrl));
-    };
-  });
-  runtimeKey = cfg.secretKeyFile != null
+  publicConfig = pkgs.writeText "station-config.json" (
+    builtins.toJSON {
+      schemaVersion = 1;
+      inherit (ui) fillStationWebSocketUrl grafanaUrl;
+      fieldMode = config.groundStation.fieldMode;
+      map = {
+        inherit (ui) tileUrl;
+        tilesConfigured =
+          ui.tilesDirectory != null || (!config.groundStation.fieldMode && !(localPath ui.tileUrl));
+      };
+    }
+  );
+  runtimeKey =
+    cfg.secretKeyFile != null
     && lib.hasPrefix "/" cfg.secretKeyFile
     && !(lib.hasPrefix "/nix/store" cfg.secretKeyFile);
   landing = pkgs.writeTextDir "index.html" ''
@@ -88,8 +108,9 @@ in
   config = {
     assertions = [
       {
-        assertion = ui.fillStationWebSocketUrl == null || (remoteUrl "wss?" ui.fillStationWebSocketUrl
-          && !(lib.hasInfix "#" ui.fillStationWebSocketUrl));
+        assertion =
+          ui.fillStationWebSocketUrl == null
+          || (remoteUrl "wss?" ui.fillStationWebSocketUrl && !(lib.hasInfix "#" ui.fillStationWebSocketUrl));
         message = "ground-station operator UI WebSocket URL must be ws:// or wss:// without fragments, embedded credentials or control characters.";
       }
       {
@@ -97,8 +118,9 @@ in
         message = "ground-station operator UI Grafana URL must be safe root-relative or HTTP(S), without embedded credentials.";
       }
       {
-        assertion = tileTemplate ui.tileUrl && (localPath ui.tileUrl
-          || (!config.groundStation.fieldMode && remoteUrl "https?" ui.tileUrl));
+        assertion =
+          tileTemplate ui.tileUrl
+          && (localPath ui.tileUrl || (!config.groundStation.fieldMode && remoteUrl "https?" ui.tileUrl));
         message = "ground-station operator UI tile URL must contain {z}, {x}, {y} and be a safe root-relative template in field mode.";
       }
       {
@@ -110,14 +132,17 @@ in
         message = "ground-station Grafana runtime secret must be provisioned as an absolute path outside /nix/store before enabling native Grafana.";
       }
       {
-        assertion = cfg.enable -> (config.groundStation.network.lanInterfaces == [ ] || cfg.rootUrl != null);
+        assertion =
+          cfg.enable -> (config.groundStation.network.lanInterfaces == [ ] || cfg.rootUrl != null);
         message = "ground-station LAN Grafana requires the reviewed external rootUrl, including port and /grafana/.";
       }
       {
-        assertion = cfg.rootUrl != null -> (
-          (lib.hasPrefix "http://" cfg.rootUrl || lib.hasPrefix "https://" cfg.rootUrl)
-          && lib.hasSuffix "/grafana/" cfg.rootUrl
-        );
+        assertion =
+          cfg.rootUrl != null
+          -> (
+            (lib.hasPrefix "http://" cfg.rootUrl || lib.hasPrefix "https://" cfg.rootUrl)
+            && lib.hasSuffix "/grafana/" cfg.rootUrl
+          );
         message = "ground-station Grafana rootUrl must be an HTTP(S) URL ending in /grafana/.";
       }
     ];
@@ -127,21 +152,28 @@ in
       recommendedProxySettings = true;
       virtualHosts.ground-station = {
         default = true;
-        listen = [ {
-          addr = if config.groundStation.network.lanInterfaces == [ ] then "127.0.0.1" else "0.0.0.0";
-          port = config.groundStation.network.webPort;
-        } ];
+        listen = [
+          {
+            addr = if config.groundStation.network.lanInterfaces == [ ] then "127.0.0.1" else "0.0.0.0";
+            port = config.groundStation.network.webPort;
+          }
+        ];
         root = if ui.enable then ui.package else landing;
         locations = {
           "/".tryFiles = if ui.enable then "$uri $uri/ /index.html" else "$uri $uri/ =404";
           "^~ /assets/" = lib.mkIf ui.enable { tryFiles = "$uri =404"; };
-          "^~ /tiles/" = lib.mkIf ui.enable (if ui.tilesDirectory == null then {
-            return = "404";
-          } else {
-            # NixOS emits alias verbatim; the assertion excludes nginx syntax.
-            alias = "${lib.removeSuffix "/" ui.tilesDirectory}/";
-            extraConfig = "autoindex off;";
-          });
+          "^~ /tiles/" = lib.mkIf ui.enable (
+            if ui.tilesDirectory == null then
+              {
+                return = "404";
+              }
+            else
+              {
+                # NixOS emits alias verbatim; the assertion excludes nginx syntax.
+                alias = "${lib.removeSuffix "/" ui.tilesDirectory}/";
+                extraConfig = "autoindex off;";
+              }
+          );
           "= /station-config.json" = lib.mkIf ui.enable {
             alias = publicConfig;
             extraConfig = ''
@@ -151,7 +183,8 @@ in
           };
           "= /ui-healthz" = lib.mkIf ui.enable { tryFiles = "/index.html =503"; };
           "= /healthz".return = "200 'Ground station foundation running.\\n'";
-          "= /readyz".return = "503 'Ground station not provisioned; telemetry and commanding are unavailable.\\n'";
+          "= /readyz".return =
+            "503 'Ground station not provisioned; telemetry and commanding are unavailable.\\n'";
           "/cache/" = lib.mkIf config.services.harmonia.cache.enable {
             proxyPass = "http://127.0.0.1:5000/";
           };
@@ -172,7 +205,11 @@ in
         server = {
           http_addr = "127.0.0.1";
           http_port = 3000;
-          root_url = if cfg.rootUrl != null then cfg.rootUrl else "http://localhost:${toString config.groundStation.network.webPort}/grafana/";
+          root_url =
+            if cfg.rootUrl != null then
+              cfg.rootUrl
+            else
+              "http://localhost:${toString config.groundStation.network.webPort}/grafana/";
           serve_from_sub_path = true;
         };
         security = {
@@ -180,7 +217,10 @@ in
           admin_password = "";
           secret_key = "$__file{/run/credentials/grafana.service/secret-key}";
         };
-        "auth.anonymous" = { enabled = true; org_role = "Viewer"; };
+        "auth.anonymous" = {
+          enabled = true;
+          org_role = "Viewer";
+        };
         users.allow_sign_up = false;
         analytics = {
           reporting_enabled = false;

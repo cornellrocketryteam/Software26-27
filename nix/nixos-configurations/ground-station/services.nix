@@ -2,9 +2,13 @@
 # runtime credentials. See docs/operations/telemetry-stack.md for acceptance.
 { config, pkgs, ... }:
 {
-  environment.systemPackages = [ pkgs.git pkgs.python3 (pkgs.callPackage ../../packages/crt/platform-cli/package.nix {
-    nix = config.nix.package;
-  }) ];
+  environment.systemPackages = [
+    pkgs.git
+    pkgs.python3
+    (pkgs.callPackage ../../packages/crt/platform-cli/package.nix {
+      nix = config.nix.package;
+    })
+  ];
   groundStation = {
     timeServer.enable = true;
     kiosk.enable = true;

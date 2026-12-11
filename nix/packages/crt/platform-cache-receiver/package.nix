@@ -1,4 +1,9 @@
-{ python3, nix, runCommand, writeShellApplication }:
+{
+  python3,
+  nix,
+  runCommand,
+  writeShellApplication,
+}:
 let
   # Keep this closure narrow: no build CLI, credentials, configuration files or
   # repository snapshot. The receiver and its dependencies use only stdlib.

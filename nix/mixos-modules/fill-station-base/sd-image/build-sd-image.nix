@@ -1,6 +1,8 @@
 {
+  tiboot3,
+  tispl,
+  ubootImg,
   fitImage,
-  pkgsCross,
   stdenvNoCC,
   dosfstools,
   e2fsprogs,
@@ -19,12 +21,10 @@ let
   secondPartitionLabel = "DATA";
   label-id = "0x2178694e";
 
-  inherit (pkgsCross.armv7l-hf-multiplatform.crt) ti-uboot-r5;
-  inherit (pkgsCross.aarch64-multiplatform.crt) ti-uboot-a53;
   populateFirmwareCommands = ''
-    cp ${ti-uboot-r5}/tiboot3-am64x_sr2-hs-fs-evm.bin firmware/tiboot3.bin
-    cp ${ti-uboot-a53}/tispl.bin firmware/tispl.bin
-    cp ${ti-uboot-a53}/u-boot.img firmware/u-boot.img
+    cp ${tiboot3} firmware/tiboot3.bin
+    cp ${tispl} firmware/tispl.bin
+    cp ${ubootImg} firmware/u-boot.img
     cp ${fitImage} firmware/fitImage.itb
   '';
 in

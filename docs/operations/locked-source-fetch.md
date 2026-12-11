@@ -1,8 +1,9 @@
-# Prepare locked GitHub flake sources
+# Prepare locked flake sources
 
 `crt-platform flake-fetch` fills the source-tree gap before going offline. It
-handles immutable, ordinary public GitHub inputs in version-7 `flake.lock` files,
-including transitive lock nodes. It does not evaluate the project, compile
+handles every locked input with a SHA256 `narHash` in version-7 `flake.lock`
+files (GitHub, Codeberg git, nixos.org channel tarballs and so on), including
+transitive lock nodes. It does not evaluate the project, compile
 anything, activate a system or change Nix configuration. No FlakeHub login is
 needed for this command. Normal Nix store permissions still apply.
 
@@ -23,21 +24,22 @@ continues to inspect/pin only existing sources without fetching.
 
 ## What is checked
 
-Before any download, the command validates the lock graph, commit revisions,
-SHA256 NAR hashes and repository names. Unsupported/custom origins, nonordinary
-locked fields and unverified existing store registrations are refused. Missing
-sources are deduplicated by expected store path. URLs are constructed as HTTPS
-GitHub API tarballs at the exact locked commit; no mutable branch lookup or
-registry request is used. GitHub may redirect archives to its download host.
-Nix performs unpacking and expected-hash validation. Both the returned hash and
-store path must match the lock-derived identity.
+Before any download, the command validates the lock graph and SHA256 NAR
+hashes. Inputs without a `narHash` and unverified existing store registrations
+are refused. Missing sources are deduplicated by expected store path. Downloads
+run as one `nix flake archive --no-update-lock-file` over the checkout, which
+fetches each input from the exact origin and revision its lock record names; no
+mutable branch lookup, registry request or binary-cache substitution is used.
+Nix refuses any input whose contents do not match the locked `narHash`, and every
+planned store path must appear in the archive's output.
 
 The fetch budget covers downloads, with bounded subprocess output and process-
 group termination on timeout. Local metadata inspections have their own bounded
 budgets. Nix may use temporary disk space for downloads/unpacking; the command
 does not reserve disk space or impose an unpacked-size quota. Use a machine with
 sufficient free space. Builds, workers, substitution and flake-registry access
-are not invoked by this source-prefetch path.
+are not invoked by this source-prefetch path. The archive step also copies the
+checkout itself into the store; it is not counted or pinned.
 
 A final read-only source inspection is required. `prepared:true` means that all
 supported locked sources were present/registered at that inspection, not that
@@ -52,12 +54,12 @@ pin ID for [explicit later release](offline-input-pins.md).
 An executed command returns exit 2 if downloads/preparation did not complete,
 with `fetchFailed`, remaining missing paths and final assessment in its JSON.
 Invalid inputs or a changing lock file return exit 1. Preview returns zero for a
-valid plan even when sources are missing. A failed download stops the batch;
+valid plan even when sources are missing. A failed download fails the archive;
 verified source imports already completed remain in the store. Nothing is
 silently deleted or rolled back, and failed preparation is not pinned.
 
-Check internet connectivity, free disk space, GitHub rate limits and supported
-lock fields. Retry against the same checkout; registered present sources are
+Check internet connectivity, free disk space, the origin's rate limits and
+supported lock fields. Retry against the same checkout; registered present sources are
 skipped. Do not disable hash verification to work around a mismatch. Regenerate
 or update the lock intentionally in a separate source change if it is wrong.
 Do not change `flake.lock` while preparation or pinning runs. There is no
@@ -82,11 +84,12 @@ run offline.
 
 ## Verification scope
 
-Host tests cover previews, hash/path checks, partial failures, lock changes,
-origin validation, explicit execution and pin gating. A tiny local tarball check
-confirmed the real installed Nix command accepts the expected NAR hash/store path
-and rejects a wrong hash; it performed no external download or compilation.
-Live GitHub download/rate-limit behavior, full project source preparation,
+Host tests cover previews, archive identity checks, partial failures, lock
+changes, unsupported-graph refusal, explicit execution and pin gating. On a Mac,
+lock-derived paths matched `nix flake archive` output for all eight inputs
+(GitHub, Codeberg git, nixos.org tarball). With the Codeberg mixos source
+deleted, preview planned it, `--execute --pin` restored and pinned the set, and
+`flake-inputs` then passed with outbound IP traffic blocked. Rate-limit behavior,
 retention across reboot/GC and complete offline image builds remain untested.
 
 A [portable input transfer path](portable-inputs.md) now exists for moving a

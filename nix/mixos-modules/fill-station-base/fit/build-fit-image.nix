@@ -55,6 +55,17 @@ stdenvNoCC.mkDerivation {
     fdtput -d dtb-merged /bus@f4000/cdns-usb@f900000/usb@f400000 phys
     fdtput -d dtb-merged /bus@f4000/cdns-usb@f900000/usb@f400000 phy-names
 
+    # 1 MiB below OP-TEE (0x9e800000) for ramoops, so the previous boot's
+    # console and oops/panic log appear in /sys/fs/pstore. U-Boot stages the
+    # FIT at 0x90000000 (at most 0x37c0000 bytes), well below this region.
+    ramoops=/reserved-memory/ramoops@9e700000
+    fdtput -c dtb-merged $ramoops
+    fdtput -t s dtb-merged $ramoops compatible ramoops
+    fdtput -t x dtb-merged $ramoops reg 0 0x9e700000 0 0x100000
+    fdtput -t x dtb-merged $ramoops record-size 0x8000
+    fdtput -t x dtb-merged $ramoops console-size 0x8000
+    fdtput dtb-merged $ramoops no-map
+
     # Sanity-check that the overlay did what we meant
     expect() {
       if [ "$2" != "$3" ]; then

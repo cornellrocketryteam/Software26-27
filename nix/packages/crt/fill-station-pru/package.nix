@@ -1,24 +1,53 @@
-{ buildPackages, path, lib, profile ? "liquid", operatingProfile ? null }:
+{
+  pkgsBuildBuild,
+  lib,
+  profile ? "liquid",
+  operatingProfile ? null,
+}:
 let
-  native = import path { system = buildPackages.stdenv.buildPlatform.system; config.allowUnfreePredicate = p: lib.getName p == "ti-pru-cgt"; };
-  compiler = native.callPackage ../ti-pru-cgt/package.nix { };
-  pssp = native.fetchgit {
+  # Every tool here runs on the build platform and the firmware runs on the PRU,
+  # so the whole derivation comes from pkgsBuildBuild. Its store path then does
+  # not depend on the host platform, and ti-pru-cgt uses the cached native qemu;
+  # pkgsBuildHost.qemu is a separate build that cache.nixos.org does not have.
+  compiler = pkgsBuildBuild.crt.ti-pru-cgt;
+  pssp = pkgsBuildBuild.fetchgit {
     url = "https://git.ti.com/git/pru-software-support-package/pru-software-support-package.git";
     rev = "28107daa1d184059f67676ba49d0fcaebb0f6a96";
     hash = "sha256-QeC8O9sbdboLFc/CBdieqJ6lMKXjnW6Ad98IZZ1Rmmo=";
   };
 in
-assert lib.assertMsg (operatingProfile == null || (profile == "hybrid" && builtins.elem operatingProfile [ "hybrid" "hybrid-test" ])) "operating selector requires Hybrid wiring";
-assert lib.assertMsg (builtins.elem profile [ "liquid" "hybrid" ]) "PRU firmware requires a hardware profile";
-native.stdenvNoCC.mkDerivation {
+assert lib.assertMsg (
+  operatingProfile == null
+  || (
+    profile == "hybrid"
+    && builtins.elem operatingProfile [
+      "hybrid"
+      "hybrid-test"
+    ]
+  )
+) "operating selector requires Hybrid wiring";
+assert lib.assertMsg (builtins.elem profile [
+  "liquid"
+  "hybrid"
+]) "PRU firmware requires a hardware profile";
+pkgsBuildBuild.stdenv.mkDerivation {
   pname = "fill-station-pru-${profile}";
   version = "1";
   src = ../../../../fill-station/pru;
   hardwareSource = ../../../../fill-station/hardware;
-  nativeBuildInputs = [ native.gnumake native.python3 native.stdenv.cc native.removeReferencesTo ];
+  nativeBuildInputs = [
+    pkgsBuildBuild.gnumake
+    pkgsBuildBuild.python3
+    pkgsBuildBuild.nukeReferences
+  ];
   buildPhase = ''
     runHook preBuild
-    python3 "$hardwareSource/compiler.py" ${if operatingProfile == null then "--profile ${profile}" else "--operating-profile ${operatingProfile}"} --output generated
+    python3 "$hardwareSource/compiler.py" ${
+      if operatingProfile == null then
+        "--profile ${profile}"
+      else
+        "--operating-profile ${operatingProfile}"
+    } --output generated
     for core in 0 1; do
       mask=$(python3 - "$core" <<'PY'
     import json,sys
@@ -44,7 +73,7 @@ native.stdenvNoCC.mkDerivation {
     cp build/0/firmware.map $out/share/fill-station-pru/pru0.map
     cp build/1/firmware.map $out/share/fill-station-pru/pru1.map
     cp generated/hardware-runtime.json $out/share/fill-station-pru/
-    remove-references-to -t ${compiler} -t ${pssp} $out/lib/firmware/* $out/share/fill-station-pru/*.map
+    nuke-refs $out/lib/firmware/* $out/share/fill-station-pru/*.map
     runHook postInstall
   '';
   allowedReferences = [ ];

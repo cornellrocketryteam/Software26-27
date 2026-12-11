@@ -1,20 +1,34 @@
 # Fresh-install foundation for the inspected UM560. Labels describe the NEW
 # filesystems; importing/building this module never formats the existing disk.
-{ ... }:
-{
+_: {
   groundStation = {
     hardwareConfigured = true;
     network.lanInterfaces = [ "lan0" ];
     operatorUi.enable = true;
   };
 
-  boot.initrd.availableKernelModules = [ "nvme" "xhci_pci" "usb_storage" "usbhid" "sd_mod" ];
+  boot.initrd.availableKernelModules = [
+    "nvme"
+    "xhci_pci"
+    "usb_storage"
+    "usbhid"
+    "sd_mod"
+  ];
   boot.loader = {
-    systemd-boot = { enable = true; configurationLimit = 5; };
-    efi = { canTouchEfiVariables = true; efiSysMountPoint = "/boot"; };
+    systemd-boot = {
+      enable = true;
+      configurationLimit = 5;
+    };
+    efi = {
+      canTouchEfiVariables = true;
+      efiSysMountPoint = "/boot";
+    };
   };
   fileSystems = {
-    "/" = { device = "/dev/disk/by-label/CRT-GS-ROOT"; fsType = "ext4"; };
+    "/" = {
+      device = "/dev/disk/by-label/CRT-GS-ROOT";
+      fsType = "ext4";
+    };
     "/boot" = {
       device = "/dev/disk/by-label/CRT-GS-EFI";
       fsType = "vfat";

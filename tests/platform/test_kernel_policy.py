@@ -32,6 +32,11 @@ class KernelPolicyTests(unittest.TestCase):
             with self.subTest(symbol=symbol):
                 self.assertEqual(self.config.get(symbol, 'n'), 'n')
 
+    def test_unused_core_drivers_disabled(self):
+        for symbol in ('TI_K3_R5_REMOTEPROC', 'TI_K3_M4_REMOTEPROC', 'TI_ICSSG_PRUETH'):
+            with self.subTest(symbol=symbol):
+                self.assertEqual(self.config.get(symbol, 'n'), 'n')
+
     def test_pru_servo_transport_retained(self):
         expected = {
             'REMOTEPROC': 'y', 'PRU_REMOTEPROC': 'm', 'TI_PRUSS': 'm',
@@ -59,9 +64,25 @@ class KernelPolicyTests(unittest.TestCase):
         self.assert_values(dict.fromkeys(builtin, 'y'))
         self.assert_values({'PWM_TIEHRPWM': 'm', 'PWM_TIECAP': 'm'})
 
+    def test_serial_break_cannot_trigger_sysrq(self):
+        self.assertEqual(self.config.get('MAGIC_SYSRQ_SERIAL', 'n'), 'n')
+        self.assert_values({'MAGIC_SYSRQ': 'y'})
+
     def test_deferred_trim_candidates_retained(self):
         self.assert_values(dict.fromkeys(
             ('GREYBUS', 'WWAN', 'USB_SERIAL_WWAN', 'USB_SERIAL_OPTION'), 'm'))
+
+    def test_crash_log_backend_builtin(self):
+        self.assert_values({'PSTORE': 'y', 'PSTORE_RAM': 'y', 'PSTORE_CONSOLE': 'y'})
+
+    def test_hardening_enabled(self):
+        self.assert_values(dict.fromkeys(
+            ('FORTIFY_SOURCE', 'HARDENED_USERCOPY', 'HARDENED_USERCOPY_DEFAULT_ON',
+             'RANDOMIZE_KSTACK_OFFSET', 'RANDOMIZE_KSTACK_OFFSET_DEFAULT', 'SYN_COOKIES',
+             'ARM64_SW_TTBR0_PAN', 'STRICT_DEVMEM', 'IO_STRICT_DEVMEM'), 'y'))
+        for symbol in ('USER_NS', 'LEGACY_TIOCSTI'):
+            with self.subTest(symbol=symbol):
+                self.assertEqual(self.config.get(symbol, 'n'), 'n')
 
 
 if __name__ == '__main__':

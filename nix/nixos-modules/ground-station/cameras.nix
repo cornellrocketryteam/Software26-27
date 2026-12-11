@@ -1,11 +1,17 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.groundStation.cameras;
   assets = ../../.. + "/ground-station/cameras";
   helper = pkgs.writeShellScriptBin "ground-camera-credentials" ''
     exec ${pkgs.python3}/bin/python3 ${assets}/credentials.py "$@"
   '';
-  privatePath = cfg.credentialsFile != null
+  privatePath =
+    cfg.credentialsFile != null
     && lib.hasPrefix "/" cfg.credentialsFile
     && !(lib.hasPrefix "/nix/store" cfg.credentialsFile)
     && builtins.match "/[A-Za-z0-9_./-]+" cfg.credentialsFile != null
@@ -59,9 +65,18 @@ in
 
   config = lib.mkIf cfg.enable {
     assertions = [
-      { assertion = privatePath; message = "Camera credentialsFile must be an absolute private runtime path outside /nix/store, without traversal."; }
-      { assertion = cfg.package.version == "1.9.15"; message = "Camera relay requires locked Nixpkgs go2rtc 1.9.15; revalidate transport before upgrading."; }
-      { assertion = cfg.apiPort >= 1024; message = "Camera API must use an unprivileged loopback port."; }
+      {
+        assertion = privatePath;
+        message = "Camera credentialsFile must be an absolute private runtime path outside /nix/store, without traversal.";
+      }
+      {
+        assertion = cfg.package.version == "1.9.15";
+        message = "Camera relay requires locked Nixpkgs go2rtc 1.9.15; revalidate transport before upgrading.";
+      }
+      {
+        assertion = cfg.apiPort >= 1024;
+        message = "Camera API must use an unprivileged loopback port.";
+      }
     ];
     environment.systemPackages = [ helper ];
     systemd.services.ground-station-cameras = {
@@ -99,20 +114,34 @@ in
         ProtectKernelModules = true;
         ProtectControlGroups = true;
         RestrictSUIDSGID = true;
-        RestrictAddressFamilies = [ "AF_INET" "AF_INET6" "AF_UNIX" ];
+        RestrictAddressFamilies = [
+          "AF_INET"
+          "AF_INET6"
+          "AF_UNIX"
+        ];
         CapabilityBoundingSet = "";
       };
     };
     services.nginx.enable = true;
     services.nginx.virtualHosts.ground-station.locations = {
       "= /cameras".return = "302 /cameras/";
-      "= /cameras/" = { root = assets; tryFiles = "/index.html =404"; extraConfig = readOnly + "default_type text/html;"; };
-      "= /cameras/viewer.js" = { alias = "${assets}/viewer.js"; extraConfig = readOnly + "default_type application/javascript;"; };
+      "= /cameras/" = {
+        root = assets;
+        tryFiles = "/index.html =404";
+        extraConfig = readOnly + "default_type text/html;";
+      };
+      "= /cameras/viewer.js" = {
+        alias = "${assets}/viewer.js";
+        extraConfig = readOnly + "default_type application/javascript;";
+      };
       "= /cameras/unavailable.txt" = {
         extraConfig = "internal; default_type text/plain;";
         return = "502 'Camera unavailable. Retry shortly.\\n'";
       };
       "^~ /cameras/".return = "404";
-    } // lib.mapAttrs' (name: value: lib.nameValuePair "= /cameras/${name}/stream.mp4" value) streamLocations;
+    }
+    // lib.mapAttrs' (
+      name: value: lib.nameValuePair "= /cameras/${name}/stream.mp4" value
+    ) streamLocations;
   };
 }

@@ -3,53 +3,78 @@
 { pkgs }:
 pkgs.testers.runNixOSTest {
   name = "ground-local-dual-display";
-  requiredFeatures = { kvm = false; nixos-test = false; };
-  node.pkgs = pkgs.lib.mkForce (import pkgs.path { system = "x86_64-linux"; });
-  qemu = { package = pkgs.qemu; forceAccel = false; };
-  nodes.station = { config, lib, pkgs, ... }: {
-    imports = [ ../../nix/nixos-configurations/ground-station ];
-    networking.hostName = lib.mkForce "station";
-    users.users.root.hashedPasswordFile = lib.mkForce null;
-    users.users.operator.uid = 1001;
-    groundStation = {
-      virtualMachine = true;
-      operatorUi.enable = true;
-      operatorUi.package = pkgs.writeTextDir "index.html" "<html><body>Operator controls fixture</body></html>";
-      kiosk = {
-        enable = true;
-        # The virtual compositor has CPU-only headless outputs, not the UM560 GPU.
-        browserPackage = pkgs.writeShellScriptBin "chromium" ''
-          exec ${pkgs.chromium}/bin/chromium --disable-gpu --enable-logging=stderr "$@" 2>>/tmp/display-chromium.log
-        '';
-      };
-      cameras = { enable = true; credentialsFile = "/etc/test-cameras.json"; };
-    };
-    environment.etc."test-cameras.json".text = builtins.toJSON (lib.genAttrs
-      [ "fillcam0" "fillcam1" "fillcam2" ] (_: { username = "synthetic"; password = "synthetic-only"; }));
-    services.nginx.virtualHosts.ground-station.locations."/grafana/" = {
-      alias = "${pkgs.writeTextDir "index.html" "<html><body style='background:#132735;color:white;font:32px sans-serif'>FillOps display fixture</body></html>"}/";
-      index = "index.html";
-    };
-    services.nginx.virtualHosts.ground-station.locations."= /grafana/api/health" = {
-      return = "200 '{\"database\":\"ok\"}'";
-      extraConfig = "default_type application/json;";
-    };
-    systemd.services.greetd.environment = {
-      WLR_BACKENDS = "headless";
-      WLR_HEADLESS_OUTPUTS = "2";
-      WLR_RENDERER = "pixman";
-    };
-    services.greetd.settings = lib.genAttrs [ "initial_session" "default_session" ] (_: {
-      command = lib.mkForce "${pkgs.coreutils}/bin/env WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman ${config.programs.sway.package}/bin/sway --config ${config.system.build.groundStationSwayConfig}";
-    });
-    virtualisation = {
-      memorySize = 4096;
-      cores = 4;
-      vlans = [ ];
-      qemu.networkingOptions = lib.mkForce [ "-nic none" ];
-    };
-    environment.systemPackages = [ pkgs.jq pkgs.grim pkgs.procps pkgs.util-linux ];
+  requiredFeatures = {
+    kvm = false;
+    nixos-test = false;
   };
+  node.pkgs = pkgs.lib.mkForce (import pkgs.path { system = "x86_64-linux"; });
+  qemu = {
+    package = pkgs.qemu;
+    forceAccel = false;
+  };
+  nodes.station =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    {
+      imports = [ ../../nix/nixos-configurations/ground-station ];
+      networking.hostName = lib.mkForce "station";
+      users.users.root.hashedPasswordFile = lib.mkForce null;
+      users.users.operator.uid = 1001;
+      groundStation = {
+        virtualMachine = true;
+        operatorUi.enable = true;
+        operatorUi.package = pkgs.writeTextDir "index.html" "<html><body>Operator controls fixture</body></html>";
+        kiosk = {
+          enable = true;
+          # The virtual compositor has CPU-only headless outputs, not the UM560 GPU.
+          browserPackage = pkgs.writeShellScriptBin "chromium" ''
+            exec ${pkgs.chromium}/bin/chromium --disable-gpu --enable-logging=stderr "$@" 2>>/tmp/display-chromium.log
+          '';
+        };
+        cameras = {
+          enable = true;
+          credentialsFile = "/etc/test-cameras.json";
+        };
+      };
+      environment.etc."test-cameras.json".text = builtins.toJSON (
+        lib.genAttrs [ "fillcam0" "fillcam1" "fillcam2" ] (_: {
+          username = "synthetic";
+          password = "synthetic-only";
+        })
+      );
+      services.nginx.virtualHosts.ground-station.locations."/grafana/" = {
+        alias = "${pkgs.writeTextDir "index.html" "<html><body style='background:#132735;color:white;font:32px sans-serif'>FillOps display fixture</body></html>"}/";
+        index = "index.html";
+      };
+      services.nginx.virtualHosts.ground-station.locations."= /grafana/api/health" = {
+        return = "200 '{\"database\":\"ok\"}'";
+        extraConfig = "default_type application/json;";
+      };
+      systemd.services.greetd.environment = {
+        WLR_BACKENDS = "headless";
+        WLR_HEADLESS_OUTPUTS = "2";
+        WLR_RENDERER = "pixman";
+      };
+      services.greetd.settings = lib.genAttrs [ "initial_session" "default_session" ] (_: {
+        command = lib.mkForce "${pkgs.coreutils}/bin/env WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman ${config.programs.sway.package}/bin/sway --config ${config.system.build.groundStationSwayConfig}";
+      });
+      virtualisation = {
+        memorySize = 4096;
+        cores = 4;
+        vlans = [ ];
+        qemu.networkingOptions = lib.mkForce [ "-nic none" ];
+      };
+      environment.systemPackages = [
+        pkgs.jq
+        pkgs.grim
+        pkgs.procps
+        pkgs.util-linux
+      ];
+    };
   testScript = ''
     import json
     start_all()

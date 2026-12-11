@@ -6,7 +6,9 @@ name: pin:
   arch = "amd64";
   finalImageName = "crt-ground-${name}";
   finalImageTag = "sha256-${lib.removePrefix "sha256:" pin.imageDigest}";
-}).overrideAttrs (old: {
-  buildCommand = assert lib.hasInfix "copy \\" old.buildCommand;
-    lib.replaceStrings [ "copy \\" ] [ "copy --retry-times 3 --retry-delay 5s \\" ] old.buildCommand;
-})
+}).overrideAttrs
+  (old: {
+    buildCommand =
+      assert lib.hasInfix "copy \\" old.buildCommand;
+      lib.replaceStrings [ "copy \\" ] [ "copy --retry-times 3 --retry-delay 5s \\" ] old.buildCommand;
+  })

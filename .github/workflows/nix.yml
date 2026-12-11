@@ -19,7 +19,7 @@ jobs:
   build-ospi:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: DeterminateSystems/determinate-nix-action@v3
       - name: Build selected OSPI bundle with native x86 tools
         env:
@@ -35,7 +35,7 @@ jobs:
           (cd result-ospi && sha256sum -c SHA256SUMS)
           mkdir release
           cp -L result-ospi/{tiboot3.bin,tispl.bin,u-boot.img,fitImage.itb,partitions,SHA256SUMS} release/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fill-station-${{ inputs.vehicle }}-ospi
           path: release/

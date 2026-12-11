@@ -4,28 +4,35 @@
   ...
 }:
 let
-  configurationsFor = buildSystem: lib.mapAttrs' (
-    file: _:
-    let
-      name = lib.removeSuffix ".nix" file;
-    in
-    lib.nameValuePair name (
-      inputs.mixos.lib.mixosSystem {
-        modules = [
-          (
-            { pkgs, ... }:
-            {
-              _module.args.inputs = inputs;
-              fillStation.buildSystem = lib.mkDefault buildSystem;
-              etc."hostname".source = lib.mkDefault (pkgs.writeText "hostname" name);
-            }
-          )
-          ../mixos-configurations/${file}
-        ];
-      }
-    )
-  ) (lib.filterAttrs (file: type: type == "regular" && lib.hasSuffix ".nix" file)
-    (builtins.readDir ../mixos-configurations));
+  configurationsFor =
+    buildSystem:
+    lib.mapAttrs'
+      (
+        file: _:
+        let
+          name = lib.removeSuffix ".nix" file;
+        in
+        lib.nameValuePair name (
+          inputs.mixos.lib.mixosSystem {
+            modules = [
+              (
+                { pkgs, ... }:
+                {
+                  _module.args.inputs = inputs;
+                  fillStation.buildSystem = lib.mkDefault buildSystem;
+                  etc."hostname".source = lib.mkDefault (pkgs.writeText "hostname" name);
+                }
+              )
+              ../mixos-configurations/${file}
+            ];
+          }
+        )
+      )
+      (
+        lib.filterAttrs (file: type: type == "regular" && lib.hasSuffix ".nix" file) (
+          builtins.readDir ../mixos-configurations
+        )
+      );
 in
 {
   # One configuration per nix/mixos-configurations/<name>.nix

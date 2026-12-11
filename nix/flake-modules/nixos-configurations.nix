@@ -1,16 +1,24 @@
-{ inputs, self, lib, ... }:
+{
+  inputs,
+  self,
+  lib,
+  ...
+}:
 let
-  station = extraModules: inputs.nixpkgs.lib.nixosSystem {
-    system = "x86_64-linux";
-    modules = [
-      # Repository packages only; the MixOS overlay is not needed by NixOS.
-      {
-        nixpkgs.hostPlatform = "x86_64-linux";
-        nixpkgs.overlays = [ self.overlays.default ];
-      }
-      ../nixos-configurations/ground-station
-    ] ++ extraModules;
-  };
+  station =
+    extraModules:
+    inputs.nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        # Repository packages only; the MixOS overlay is not needed by NixOS.
+        {
+          nixpkgs.hostPlatform = "x86_64-linux";
+          nixpkgs.overlays = [ self.overlays.default ];
+        }
+        ../nixos-configurations/ground-station
+      ]
+      ++ extraModules;
+    };
 in
 {
   flake = {
@@ -34,7 +42,8 @@ in
       ];
       ground-station-installer = inputs.nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        specialArgs.groundStationSystem = self.nixosConfigurations.ground-station-um560.config.system.build.toplevel;
+        specialArgs.groundStationSystem =
+          self.nixosConfigurations.ground-station-um560.config.system.build.toplevel;
         modules = [
           { nixpkgs.hostPlatform = "x86_64-linux"; }
           ../nixos-configurations/ground-station/installer.nix
@@ -45,10 +54,18 @@ in
   };
 
   perSystem = { system, pkgs, ... }: {
-    checks = lib.optionalAttrs (system == "x86_64-linux") {
-      ground-station-vm = import ../../tests/platform/test_nixos_vm.nix { inherit pkgs; };
-    } // lib.optionalAttrs (builtins.elem system [ "aarch64-linux" "x86_64-linux" ]) {
-      ground-worker-admission = import ../../tests/platform/test_worker_linux.nix { inherit pkgs; };
-    };
+    checks =
+      lib.optionalAttrs (system == "x86_64-linux") {
+        ground-station-vm = import ../../tests/platform/test_nixos_vm.nix { inherit pkgs; };
+      }
+      //
+        lib.optionalAttrs
+          (builtins.elem system [
+            "aarch64-linux"
+            "x86_64-linux"
+          ])
+          {
+            ground-worker-admission = import ../../tests/platform/test_worker_linux.nix { inherit pkgs; };
+          };
   };
 }
