@@ -56,11 +56,11 @@
         "pyproject-nix": "pyproject-nix"
       },
       "locked": {
-        "lastModified": 1796014842,
-        "narHash": "sha256-g8A02ouIlgNBunVnPI3ey5hz6+dLp3IzEmr5NgZb8Co=",
+        "lastModified": 1797016015,
+        "narHash": "sha256-cI9Bfvyleph50ZDb0/rKWWzIWh+K8D5TTYFjOKIdRlY=",
         "ref": "refs/heads/main",
-        "rev": "4b58ba9548204cd29afbce816f2a4bb3e28f3b96",
-        "revCount": 423,
+        "rev": "6790f891f9e2480f8062d4f6ebea3b76a79d9386",
+        "revCount": 428,
         "type": "git",
         "url": "https://codeberg.org/jmbaur/mixos"
       },
@@ -71,11 +71,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-SBSMjrMszjivAkz/ppocNu6AF7GIxCeLJvV/V5C1fTg=",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "lastModified": 1796840808,
+        "narHash": "sha256-/BtPGTioJrhfoKmAmXocXl74Wx/yhWGm0HCiJ/Fvmmk=",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1132319.e713fda5ec9f/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1139489.a349d4b3ce42/nixexprs.tar.zst"
       },
       "original": {
         "type": "tarball",
